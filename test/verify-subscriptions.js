@@ -290,16 +290,21 @@ const csrfOf = (html) => (html.match(/name="_csrf"\s+value="([^"]+)"/) || [])[1]
   const csrf = csrfOf(r.text);
 
   /* 新建：年付订阅（月均应被摊平） */
+  // 过期扣费日会被顺延。固定月日，使用下一年，确保列表仍显示提交的锚点。
+  const nextYear = Number(today.slice(0, 4)) + 1;
+  const adobeDate = `${nextYear}-11-20`;
+  const monthlyDate = `${nextYear}-11-15`;
+  const yearlyDate = `${nextYear}-03-15`;
   const created = await req('POST', '/subscriptions', { form: {
     _csrf: csrf, name: 'Adobe 全家桶', icon: '🎨', plan: '摄影计划', amount: '888.00', currency: 'CNY',
-    cycle: 'yearly', cycle_n: '1', anchor_month: '11', anchor_day: '20', next_charge_at: '2026-11-20',
+    cycle: 'yearly', cycle_n: '1', anchor_month: '11', anchor_day: '20', next_charge_at: adobeDate,
     status: 'active', reminder_days: '5', auto_renew: '1', note: '年付比月付便宜',
   } });
   check('新建年付订阅', created.status === 302, `HTTP ${created.status}`);
   r = await req('GET', '/subscriptions');
   check('列表出现新订阅', r.text.includes('Adobe 全家桶'));
   check('年付按 1/12 摊平显示月均', r.text.includes('月均') && /74\.00/.test(r.text), '期望月均 ¥74.00');
-  check('展示「每年 / 年付月份」信息', /2026-11-20/.test(r.text));
+  check('展示「每年 / 年付月份」信息', r.text.includes(adobeDate));
   const idAdobe = (r.text.match(/\/subscriptions\/(\d+)\/charge/) || [])[1];
   check('取到订阅 id', !!idAdobe, String(idAdobe));
 
@@ -323,18 +328,18 @@ const csrfOf = (html) => (html.match(/name="_csrf"\s+value="([^"]+)"/) || [])[1]
   r = await req('GET', '/subscriptions');
   await req('POST', '/subscriptions', { form: {
     _csrf: csrfOf(r.text), name: '锚点月付', icon: '🧾', amount: '30.00',
-    cycle: 'monthly', next_charge_at: '2026-11-15', status: 'active', auto_renew: '1',
+    cycle: 'monthly', next_charge_at: monthlyDate, status: 'active', auto_renew: '1',
   } });
   r = await req('GET', '/subscriptions');
-  check('月付以下次扣费日为锚（11-15 存储且扣费日=15）', r.text.includes('锚点月付') && r.text.includes('2026-11-15'), '');
+  check('月付以下次扣费日为锚（11-15 存储且扣费日=15）', r.text.includes('锚点月付') && r.text.includes(monthlyDate), '');
 
   r = await req('GET', '/subscriptions');
   await req('POST', '/subscriptions', { form: {
     _csrf: csrfOf(r.text), name: '锚点年付', icon: '🧾', amount: '100.00',
-    cycle: 'yearly', next_charge_at: '2027-03-15', status: 'active', auto_renew: '1',
+    cycle: 'yearly', next_charge_at: yearlyDate, status: 'active', auto_renew: '1',
   } });
   r = await req('GET', '/subscriptions');
-  check('年付以下次扣费日为锚（2027-03-15）', r.text.includes('锚点年付') && r.text.includes('2027-03-15'), '');
+  check(`年付以下次扣费日为锚（${yearlyDate}）`, r.text.includes('锚点年付') && r.text.includes(yearlyDate), '');
 
   /* 立即扣费 */
   r = await req('GET', '/subscriptions');
