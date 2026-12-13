@@ -1,6 +1,12 @@
 <%
   var prevM = helpers.addMonths(month, -1);
   var nextM = helpers.addMonths(month, 1);
+  function shortAmount(cents) {
+    var n = cents / 100;
+    if (n >= 1e8) return +(n / 1e8).toFixed(1) + '亿';
+    if (n >= 1e4) return +(n / 1e4).toFixed(2) + '万';
+    return String(n);
+  }
 %>
 
 <div class="card tight mb12">
@@ -10,10 +16,11 @@
     <a class="btn btn-sm btn-icon" href="/calendar?month=<%= nextM %>" aria-label="下个月"><svg class="icon sm"><use href="#i-chevron-right"></use></svg></a>
     <span class="spacer"></span>
     <a class="btn btn-sm btn-ghost" href="/calendar">本月</a>
-    <span class="spacer"></span>
-    <span class="small">支出 <b class="amount expense"><%= helpers.fmtAmount(monthSummary.expense) %></b></span>
-    <span class="small">收入 <b class="amount income"><%= helpers.fmtAmount(monthSummary.income) %></b></span>
-    <span class="small">结余 <b class="amount <%= monthSummary.net >= 0 ? 'income' : 'expense' %>"><%= helpers.fmtAmount(monthSummary.net) %></b></span>
+    <div class="cal-totals">
+      <span class="small">支出 <b class="amount expense"><%= helpers.fmtAmount(monthSummary.expense) %></b></span>
+      <span class="small">收入 <b class="amount income"><%= helpers.fmtAmount(monthSummary.income) %></b></span>
+      <span class="small">结余 <b class="amount <%= monthSummary.net >= 0 ? 'income' : 'expense' %>"><%= helpers.fmtAmount(monthSummary.net) %></b></span>
+    </div>
   </div>
 </div>
 
@@ -28,8 +35,17 @@
             <a class="cal-cell active <%= c.date === today ? 'today' : '' %>" href="/calendar?month=<%= month %>&date=<%= c.date %>"
                style="text-decoration:none;color:inherit;<%= c.count ? 'background:color-mix(in srgb, var(--expense) ' + Math.round((0.04 + Math.min(c.expense / (maxExpense || 1), 1) * 0.12) * 100) + '%, var(--card))' : '' %>">
               <span class="d"><%= c.day %></span>
-              <% if (c.expense) { %><span class="e">-<%= helpers.fmtAmount(c.expense, c.expense >= 100000 ? 0 : 2) %></span><% } %>
-              <% if (c.income) { %><span class="i">+<%= helpers.fmtAmount(c.income, 2) %></span><% } %>
+              <% ['expense', 'income'].forEach(function(kind) {
+                   if (!c[kind]) return;
+                   var out = kind === 'expense';
+                   var sign = out ? '-' : '+';
+                   var full = sign + helpers.fmtAmount(c[kind], out && c[kind] >= 100000 ? 0 : 2);
+              %>
+                <span class="<%= out ? 'e' : 'i' %>" title="<%= sign + helpers.fmtAmount(c[kind]) %>">
+                  <span class="cal-full"><%= full %></span>
+                  <span class="cal-short"><%= sign + shortAmount(c[kind]) %></span>
+                </span>
+              <% }); %>
             </a>
           <% } %>
         <% }); %>
@@ -39,14 +55,14 @@
 
     <div class="card">
       <div class="card-head"><h2>本月热力分布</h2></div>
-      <div class="chart-box">
+      <div class="chart-box heatmap">
         <%- charts.calendarHeatmap({ month: month, days: days, today: today }) %>
       </div>
     </div>
   </div>
 
   <div>
-    <div class="card sticky-side">
+    <div class="card">
       <div class="card-head">
         <h2><%= helpers.relDate(selected) %></h2>
         <span class="muted small"><%= helpers.weekdayOf(selected) %></span>
@@ -81,7 +97,7 @@
       <% if (!top5.length) { %>
         <div class="empty" style="padding:16px">本月暂无支出</div>
       <% } else { %>
-        <%- charts.rankBars(top5.map(function(d){ return { name: d.date.slice(5), value: d.expense / 100, color: '#f5222d' }; })) %>
+        <%- charts.rankBars(top5.map(function(d){ return { name: d.date.slice(5), value: d.expense / 100, color: '#ef7376' }; })) %>
       <% } %>
     </div>
   </div>

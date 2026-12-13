@@ -1,4 +1,4 @@
-<div class="grid grid-4 mb16">
+<div class="summary mb16">
   <div class="stat">
     <div class="label">当前余额</div>
     <div class="value amount <%= Number(acc.balance_cents) < 0 ? 'expense' : '' %>"><%= helpers.money(acc.balance_cents, acc.currency) %></div>

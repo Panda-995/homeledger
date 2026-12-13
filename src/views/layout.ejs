@@ -28,8 +28,7 @@
     <form class="ledger-switch" method="post" action="/ledgers/switch">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="back" value="<%= path %>">
-      <label>当前账本</label>
-      <select name="ledger_id" onchange="this.form.submit()">
+      <select aria-label="当前账本" name="ledger_id" onchange="this.form.submit()">
         <% ledgers.forEach(function(l){ %>
           <option value="<%= l.id %>" <%= ledger && ledger.id === l.id ? 'selected' : '' %>><%= l.icon %> <%= l.name %><%= l.kind === 'family' ? '（家庭）' : '' %></option>
         <% }); %>
@@ -157,7 +156,7 @@
 <nav class="mobile-nav">
   <a href="/" class="<%= activeNav === 'home' ? 'active' : '' %>"><svg class="icon"><use href="#i-house"></use></svg>总览</a>
   <a href="/transactions" class="<%= activeNav === 'transactions' ? 'active' : '' %>"><svg class="icon"><use href="#i-list"></use></svg>明细</a>
-  <a href="/transactions/new" class="fab"><svg class="icon"><use href="#i-plus"></use></svg></a>
+  <a href="/transactions/new" class="fab" aria-label="记一笔"><svg class="icon"><use href="#i-plus"></use></svg></a>
   <a href="/reports" class="<%= activeNav === 'reports' ? 'active' : '' %>"><svg class="icon"><use href="#i-chart-column"></use></svg>报表</a>
   <a href="/ai" class="<%= activeNav === 'ai' ? 'active' : '' %>"><svg class="icon"><use href="#i-bot"></use></svg>AI</a>
 </nav>

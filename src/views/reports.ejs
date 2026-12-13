@@ -5,30 +5,33 @@
   var maxWd = Math.max.apply(null, weekday.concat([1]));
 %>
 
-<div class="card tight mb16">
-  <div class="row wrap" style="gap:6px">
+<div class="card tight mb16 report-filters">
+  <div class="report-presets">
     <% [['month','本月'],['quarter','本季度'],['year','本年'],['all','全部']].forEach(function(p){ %>
       <a class="chip <%= range.preset === p[0] ? 'primary' : '' %>" href="/reports?preset=<%= p[0] %><%= range.month ? '&month=' + range.month : '' %>"><%= p[1] %></a>
     <% }); %>
-    <form method="get" action="/reports" class="row" style="gap:6px">
+  </div>
+  <div class="report-dates">
+    <form method="get" action="/reports">
       <input type="hidden" name="preset" value="month">
       <input type="month" name="month" value="<%= range.month || today.slice(0,7) %>" style="width:auto">
       <button class="btn btn-sm" type="submit">查看该月</button>
     </form>
-    <form method="get" action="/reports" class="row" style="gap:6px">
+    <form method="get" action="/reports" class="custom-dates">
       <input type="hidden" name="preset" value="custom">
       <input type="date" name="from" value="<%= range.start %>" style="width:auto">
-      <span>~</span>
+      <span>至</span>
       <input type="date" name="to" value="<%= range.end %>" style="width:auto">
       <button class="btn btn-sm" type="submit">自定义</button>
     </form>
-    <span class="spacer"></span>
+  </div>
+  <div class="report-kind">
     <a class="chip <%= kind === 'expense' ? 'primary' : '' %>" href="/reports?preset=<%= range.preset %>&month=<%= range.month || '' %>&kind=expense">支出视角</a>
     <a class="chip <%= kind === 'income' ? 'primary' : '' %>" href="/reports?preset=<%= range.preset %>&month=<%= range.month || '' %>&kind=income">收入视角</a>
   </div>
 </div>
 
-<div class="grid grid-4 mb16">
+<div class="summary mb16">
   <div class="stat">
     <div class="label">支出合计</div>
     <div class="value amount expense"><%= helpers.fmtAmount(sum.expense) %></div>
@@ -42,7 +45,7 @@
   <div class="stat">
     <div class="label">结余</div>
     <div class="value amount <%= sum.net >= 0 ? 'income' : 'expense' %>"><%= helpers.fmtAmount(sum.net) %></div>
-    <div class="delta">储蓄率 <%= sum.income > 0 ? ((sum.net / sum.income) * 100).toFixed(1) : '—' %>%</div>
+    <div class="delta">储蓄率 <%= sum.income > 0 ? ((sum.net / sum.income) * 100).toFixed(1) + '%' : '—' %></div>
   </div>
   <div class="stat">
     <div class="label">笔均支出</div>
@@ -55,34 +58,34 @@
 <div class="card">
   <div class="card-head"><h2>同期对比</h2></div>
   <div class="scroll-x">
-    <table class="table">
-      <thead><tr><th>区间</th><th class="num">支出</th><th class="num">收入</th><th class="num">结余</th><th class="num">环比</th></tr></thead>
+    <table class="table comparison">
+      <thead><tr><th>区间</th><th class="num">支出</th><th class="num">收入</th><th class="num">结余</th><th class="num">本期支出变化</th></tr></thead>
       <tbody>
         <tr>
           <td class="bold">本期（<%= range.label %>）</td>
-          <td class="num amount expense"><%= helpers.fmtAmount(sum.expense) %></td>
-          <td class="num amount income"><%= helpers.fmtAmount(sum.income) %></td>
-          <td class="num amount"><%= helpers.fmtAmount(sum.net) %></td>
+          <td class="num amount expense" data-label="支出"><%= helpers.fmtAmount(sum.expense) %></td>
+          <td class="num amount income" data-label="收入"><%= helpers.fmtAmount(sum.income) %></td>
+          <td class="num amount" data-label="结余"><%= helpers.fmtAmount(sum.net) %></td>
           <td class="num">—</td>
         </tr>
         <tr>
           <td>上月（<%= compare.prevMonth.label %>）</td>
-          <td class="num amount expense"><%= helpers.fmtAmount(compare.prevMonth.expense) %></td>
-          <td class="num amount income"><%= helpers.fmtAmount(compare.prevMonth.income) %></td>
-          <td class="num amount"><%= helpers.fmtAmount(compare.prevMonth.net) %></td>
+          <td class="num amount expense" data-label="支出"><%= helpers.fmtAmount(compare.prevMonth.expense) %></td>
+          <td class="num amount income" data-label="收入"><%= helpers.fmtAmount(compare.prevMonth.income) %></td>
+          <td class="num amount" data-label="结余"><%= helpers.fmtAmount(compare.prevMonth.net) %></td>
           <td class="num <%= sum.expense > compare.prevMonth.expense ? 'amount expense' : 'amount income' %>">
             <% var d1 = compare.prevMonth.expense > 0 ? ((sum.expense - compare.prevMonth.expense) / compare.prevMonth.expense * 100) : 0; %>
-            <%= d1 >= 0 ? '↑' : '↓' %> <%= Math.abs(d1).toFixed(1) %>%
+            <%= compare.prevMonth.expense > 0 ? (d1 > 0 ? '↑ ' : d1 < 0 ? '↓ ' : '') + Math.abs(d1).toFixed(1) + '%' : '—' %>
           </td>
         </tr>
         <tr>
           <td>去年同期（<%= compare.lastYear.label %>）</td>
-          <td class="num amount expense"><%= helpers.fmtAmount(compare.lastYear.expense) %></td>
-          <td class="num amount income"><%= helpers.fmtAmount(compare.lastYear.income) %></td>
-          <td class="num amount"><%= helpers.fmtAmount(compare.lastYear.net) %></td>
+          <td class="num amount expense" data-label="支出"><%= helpers.fmtAmount(compare.lastYear.expense) %></td>
+          <td class="num amount income" data-label="收入"><%= helpers.fmtAmount(compare.lastYear.income) %></td>
+          <td class="num amount" data-label="结余"><%= helpers.fmtAmount(compare.lastYear.net) %></td>
           <td class="num <%= sum.expense > compare.lastYear.expense ? 'amount expense' : 'amount income' %>">
             <% var d2 = compare.lastYear.expense > 0 ? ((sum.expense - compare.lastYear.expense) / compare.lastYear.expense * 100) : 0; %>
-            <%= d2 >= 0 ? '↑' : '↓' %> <%= Math.abs(d2).toFixed(1) %>%
+            <%= compare.lastYear.expense > 0 ? (d2 > 0 ? '↑ ' : d2 < 0 ? '↓ ' : '') + Math.abs(d2).toFixed(1) + '%' : '—' %>
           </td>
         </tr>
       </tbody>
@@ -97,8 +100,8 @@
     <%- charts.barChart({
       labels: trend.map(function(t){ return helpers.monthShort(t.month); }),
       series: [
-        { name: '支出', color: '#f5222d', data: trend.map(function(t){ return t.expense / 100; }) },
-        { name: '收入', color: '#52c41a', data: trend.map(function(t){ return t.income / 100; }) }
+        { name: '支出', color: '#ef7376', data: trend.map(function(t){ return t.expense / 100; }) },
+        { name: '收入', color: '#1ba98a', data: trend.map(function(t){ return t.income / 100; }) }
       ]
     }) %>
   </div>
@@ -113,11 +116,11 @@
     <% if (!donutItems.length) { %>
       <div class="empty"><span class="big">📊</span>该区间没有数据</div>
     <% } else { %>
-      <div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">
-        <div style="flex:0 0 180px">
+      <div class="breakdown">
+        <div class="breakdown-ring">
           <%- charts.donutChart(donutItems, { size: 175, thickness: 24, centerValue: helpers.compactMoney(kind === 'expense' ? sum.expense : sum.income), centerTitle: kind === 'expense' ? '总支出' : '总收入' }) %>
         </div>
-        <div style="flex:1;min-width:210px">
+        <div class="breakdown-list">
           <%- charts.donutLegend(donutItems, (kind === 'expense' ? sum.expense : sum.income) / 100) %>
         </div>
       </div>
@@ -153,7 +156,7 @@
   <div class="chart-box">
     <%- charts.lineChart({
       labels: days.map(function(d){ return d.date.slice(5); }),
-      series: [{ name: '每日支出', color: '#f5222d', data: days.map(function(d){ return d.expense / 100; }) }],
+      series: [{ name: '每日支出', color: '#ef7376', data: days.map(function(d){ return d.expense / 100; }) }],
       height: 200
     }) %>
   </div>
@@ -161,18 +164,18 @@
 
 <div class="grid grid-2">
   <div class="card">
-    <div class="card-head"><h2>星期消费分布</h2><span class="muted small">看你的钱花在哪几天</span></div>
+    <div class="card-head"><h2>星期消费分布</h2></div>
     <div class="chart-box">
       <%- charts.barChart({
         labels: weekdayLabels,
-        series: [{ name: '支出', color: '#722ed1', data: weekday.map(function(v){ return v / 100; }) }],
+        series: [{ name: '支出', color: '#6085e9', data: weekday.map(function(v){ return v / 100; }) }],
         height: 190, showLegend: false
       }) %>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>成员消费对比</h2><span class="muted small">家庭账本很有用</span></div>
+    <div class="card-head"><h2>成员消费对比</h2></div>
     <% if (!members.length) { %>
       <div class="empty"><span class="big">👨‍👩‍👧</span>没有数据</div>
     <% } else { %>

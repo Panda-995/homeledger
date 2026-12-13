@@ -47,15 +47,15 @@
             <% }); %>
           </div>
         </div>
-        <div class="row mb16" style="gap:6px;flex-wrap:wrap">
-          <span class="tiny muted">更多类型：</span>
+        <div class="row wrap mb16 extra-types">
+          <span class="tiny muted">更多类型</span>
           <% moreTypes.forEach(function(x){ %>
             <button type="button" class="chip <%= cur === x.key ? 'primary' : '' %>" data-type="<%= x.key %>"><%= x.label %></button>
           <% }); %>
         </div>
 
         <div class="field">
-          <label>金额</label>
+          <label for="f-amount">金额</label>
           <div class="amount-input">
             <span class="cur" id="cur-symbol">¥</span>
             <input type="text" name="amount" id="f-amount" inputmode="decimal" value="<%= amountValue %>" placeholder="0.00" required autocomplete="off">
@@ -97,7 +97,7 @@
         </div>
 
         <div class="field">
-          <label>商家 / 对方 <span class="muted tiny">（借贷时的对方姓名很关键）</span></label>
+          <label>商家 / 对方 <span class="muted tiny">（借贷请填写对方姓名）</span></label>
           <input type="text" name="merchant" value="<%= t.merchant || '' %>" placeholder="例如：肯德基 / 张三 / 房东">
         </div>
 
@@ -173,12 +173,12 @@
 
         <% ['expense','income'].forEach(function(kind){ %>
           <div class="cat-section <%= kind === catKind ? '' : 'hidden' %>" data-cat-kind="<%= kind %>">
-            <div class="type-tabs mb12" style="background:transparent;border:0;padding:0;gap:6px">
+            <div class="type-tabs mb12 category-tabs">
               <% (kind === 'expense' ? form.expenseTree : form.incomeTree).forEach(function(root, idx){ %>
-                <span class="chip cat-parent" data-target="root-<%= kind %>-<%= root.id %>" style="cursor:pointer"><%= root.icon %> <%= root.name %></span>
+                <button type="button" class="chip cat-parent" data-target="root-<%= kind %>-<%= root.id %>"><%= root.icon %> <%= root.name %></button>
               <% }); %>
             </div>
-            <div class="scroll-x" style="max-height:460px;overflow-y:auto">
+            <div class="scroll-x category-picker">
               <% (kind === 'expense' ? form.expenseTree : form.incomeTree).forEach(function(root){ %>
                 <div class="cat-group mb12">
                   <div class="small bold muted mb8"><%= root.icon %> <%= root.name %></div>
@@ -216,7 +216,7 @@
       </div>
 
       <div class="notice small">
-        💡 提示：<b>转账</b>、<b>借贷</b>、<b>投资买卖</b> 不计入收支统计，只影响账户余额，这样统计口径更准确。
+        转账、借贷和投资买卖只影响账户余额，不计入收支统计。
       </div>
     </div>
   </div>

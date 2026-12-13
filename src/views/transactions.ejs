@@ -13,14 +13,14 @@
   var curMonth = monthNow.getFullYear() + '-' + String(monthNow.getMonth() + 1).padStart(2, '0');
 %>
 
-<div class="card tight mb16">
-  <div class="row wrap chip-row mb12" style="gap:6px">
+<div class="card tight mb16 bill-filters">
+  <div class="row wrap chip-row mb12">
     <a class="chip <%= !f.month && !f.from && !f.to ? 'primary' : '' %>" href="/transactions<%= qs({ month:'', from:'', to:'', page:1 }) %>">全部</a>
     <a class="chip <%= f.month === curMonth ? 'primary' : '' %>" href="/transactions<%= qs({ month: curMonth, from:'', to:'', page:1 }) %>">本月</a>
-    <a class="chip" href="/transactions<%= qs({ month:'', from: helpers.addDays(today, -6), to: today, page:1 }) %>">近 7 天</a>
-    <a class="chip" href="/transactions<%= qs({ month:'', from: helpers.addDays(today, -29), to: today, page:1 }) %>">近 30 天</a>
-    <a class="chip" href="/transactions<%= qs({ month:'', from: today.slice(0,4) + '-01-01', to: today.slice(0,4) + '-12-31', page:1 }) %>"><%= today.slice(0,4) %> 年</a>
-    <span style="width:1px;background:var(--border);margin:0 4px"></span>
+    <a class="chip <%= f.from === helpers.addDays(today, -6) && f.to === today ? 'primary' : '' %>" href="/transactions<%= qs({ month:'', from: helpers.addDays(today, -6), to: today, page:1 }) %>">近 7 天</a>
+    <a class="chip <%= f.from === helpers.addDays(today, -29) && f.to === today ? 'primary' : '' %>" href="/transactions<%= qs({ month:'', from: helpers.addDays(today, -29), to: today, page:1 }) %>">近 30 天</a>
+    <a class="chip <%= f.from === today.slice(0,4) + '-01-01' && f.to === today.slice(0,4) + '-12-31' ? 'primary' : '' %>" href="/transactions<%= qs({ month:'', from: today.slice(0,4) + '-01-01', to: today.slice(0,4) + '-12-31', page:1 }) %>"><%= today.slice(0,4) %> 年</a>
+    <span class="filter-divider"></span>
     <a class="chip <%= f.type === '' && f.kind === '' ? 'primary' : '' %>" href="/transactions<%= qs({ type:'', kind:'', page:1 }) %>">不限类型</a>
     <a class="chip <%= f.kind === 'expense' ? 'primary' : '' %>" href="/transactions<%= qs({ kind:'expense', type:'', page:1 }) %>">只看支出</a>
     <a class="chip <%= f.kind === 'income' ? 'primary' : '' %>" href="/transactions<%= qs({ kind:'income', type:'', page:1 }) %>">只看收入</a>
@@ -31,8 +31,8 @@
     <a class="chip <%= f.source === 'subscription' ? 'primary' : '' %>" href="/transactions<%= qs({ source:'subscription', page:1 }) %>">订阅</a>
   </div>
 
-  <form method="get" action="/transactions" class="inline-form">
-    <div class="field" style="flex:1;min-width:150px">
+  <form method="get" action="/transactions" class="bill-fields">
+    <div class="field bill-search">
       <input type="search" name="q" value="<%= f.keyword %>" placeholder="搜索备注 / 商家 / 分类 / 金额">
     </div>
     <div class="field"><select name="type">
@@ -72,23 +72,21 @@
       <option value="amount_desc" <%= f.sort === 'amount_desc' ? 'selected' : '' %>>金额从大到小</option>
       <option value="amount_asc" <%= f.sort === 'amount_asc' ? 'selected' : '' %>>金额从小到大</option>
     </select></div>
-    <div class="field"><button class="btn btn-primary" type="submit">筛选</button></div>
-    <% if (f.keyword || f.type || f.kind || f.categoryId || f.accountId || f.memberId || f.month || f.from || f.to || f.source || f.reimbursable) { %>
-      <div class="field"><a class="btn btn-ghost" href="/transactions">清空</a></div>
-    <% } %>
+    <div class="bill-actions">
+      <button class="btn btn-primary" type="submit">筛选</button>
+      <% if (f.keyword || f.type || f.kind || f.categoryId || f.accountId || f.memberId || f.month || f.from || f.to || f.source || f.reimbursable) { %>
+        <a class="btn btn-ghost" href="/transactions">清空</a>
+      <% } %>
+    </div>
   </form>
 </div>
 
-<div class="row between mb12">
-  <div class="row" style="gap:14px">
+<div class="bill-totals mb12">
     <span class="muted small">共 <b><%= result.total %></b> 笔</span>
     <span class="small">支出 <b class="amount expense"><%= helpers.fmtAmount(result.sum.expense) %></b></span>
     <span class="small">收入 <b class="amount income"><%= helpers.fmtAmount(result.sum.income) %></b></span>
     <span class="small">结余 <b class="amount <%= (result.sum.income - result.sum.expense) >= 0 ? 'income' : 'expense' %>"><%= helpers.fmtAmount(result.sum.income - result.sum.expense) %></b></span>
-  </div>
-  <div class="row">
     <a class="btn btn-sm" href="/export"><svg class="icon sm"><use href="#i-upload"></use></svg>导出</a>
-  </div>
 </div>
 
 <form id="bulk-form" method="post" action="/transactions/bulk" data-confirm="确认对勾选的记录执行该操作？删除操作可稍后在筛选中恢复。">
@@ -115,20 +113,26 @@
     </div>
   <% } %>
 
-  <div class="card hidden" id="bulk-bar" style="position:sticky;bottom:8px;z-index:40">
-    <div class="row wrap">
-      <span class="small">已选 <b id="bulk-count">0</b> 笔：</span>
+  <div class="card hidden" id="bulk-bar">
+    <div class="bulk-actions">
+      <span class="small">已选 <b id="bulk-count">0</b> 笔</span>
+      <button class="btn btn-sm" name="action" value="reimbursable" type="submit">标记待报销</button>
       <button class="btn btn-sm btn-danger" name="action" value="delete" type="submit">删除</button>
-      <select name="category_id" style="width:auto">
+    </div>
+    <div class="bulk-field">
+      <select name="category_id" aria-label="改分类为">
         <option value="">改分类为…</option>
         <% form.expenseCats.forEach(function(c){ if (c.parent_id) { %><option value="<%= c.id %>"><%= c.path %></option><% } }); %>
         <% form.incomeCats.forEach(function(c){ if (c.parent_id) { %><option value="<%= c.id %>"><%= c.path %></option><% } }); %>
       </select>
       <button class="btn btn-sm" name="action" value="category" type="submit">应用</button>
-      <input type="text" name="tag" placeholder="标签名" style="width:110px">
+    </div>
+    <div class="bulk-field">
+      <input type="text" name="tag" placeholder="标签名">
       <button class="btn btn-sm" name="action" value="tag" type="submit">加标签</button>
-      <button class="btn btn-sm" name="action" value="reimbursable" type="submit">标记待报销</button>
-      <select name="account_id" style="width:auto">
+    </div>
+    <div class="bulk-field">
+      <select name="account_id" aria-label="报销入账到">
         <option value="">报销入账到…</option>
         <% form.accounts.forEach(function(a){ %><option value="<%= a.id %>"><%= a.name %></option><% }); %>
       </select>

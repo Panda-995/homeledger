@@ -1,6 +1,7 @@
 <%
   // 交易列表渲染（按日期分组）
   // 需要：groups（txn.groupByDate 的结果）
+  var showDate = typeof inlineDate !== 'undefined' && inlineDate;
   var showCheckbox = typeof bulk !== 'undefined' && bulk;
 %>
 <% if (!groups || !groups.length) { %>
@@ -12,6 +13,7 @@
 <% } else { %>
   <% groups.forEach(function(g){ %>
     <div class="txn-day">
+      <% if (!showDate) { %>
       <div class="txn-day-head">
         <% if (showCheckbox) { %><input type="checkbox" class="bulk-all-day" style="margin-right:2px" title="全选本日"><% } %>
         <span class="bold" style="color:var(--text-2)"><%= helpers.relDate(g.date) %></span>
@@ -21,10 +23,11 @@
           <% if (g.expense) { %><span class="amount expense">-<%= helpers.fmtAmount(g.expense) %></span><% } %>
         </span>
       </div>
+      <% } %>
       <% g.items.forEach(function(t){ %>
         <div class="txn <%= t.status === 'pending' ? 'pending' : '' %>" data-txn-id="<%= t.id %>" title="点击查看详情">
           <% if (showCheckbox) { %>
-            <input type="checkbox" class="bulk-item" name="ids" value="<%= t.id %>" form="bulk-form">
+            <input type="checkbox" class="bulk-item" aria-label="选择这笔记录" name="ids" value="<%= t.id %>" form="bulk-form">
           <% } %>
           <div class="txn-ico" style="background:<%= t.category_color ? t.category_color + '18' : 'var(--card-2)' %>"><%= t.category_icon || t.type_icon %></div>
           <div class="txn-main">
@@ -41,6 +44,7 @@
               <% if (t.note) { %><span class="note"><%= t.note %></span><% } %>
             </div>
             <div class="txn-sub">
+              <% if (showDate) { %><time datetime="<%= t.txn_date %>" title="<%= t.txn_date %>"><%= helpers.relDate(t.txn_date) %></time><% } %>
               <% if (t.type === 'transfer' || t.type === 'invest_buy' || t.type === 'invest_sell') { %>
                 <span><%= t.account_name || '—' %></span><span>→</span><span><%= t.to_account_name || '—' %></span>
               <% } else { %>
@@ -66,7 +70,7 @@
               流出类（expense/fee/lend/repay_pay）→ - 红色；
               搬移类（transfer/invest_*/adjust）→ 无符号中性，adjust 自带正负号 %>
           <div class="txn-amt amount <%= t.type === 'adjust' ? 'neutral' : (t.is_income ? 'income' : (t.is_expense ? 'expense' : 'neutral')) %>">
-            <% if (t.type === 'adjust') { %>
+            <% if (t.type === 'adjust' || (!t.is_income && !t.is_expense)) { %>
               <%= helpers.fmtAmount(t.amount_cents) %>
             <% } else if (t.is_income) { %>
               +<%= helpers.fmtAmount(t.amount_cents) %>

@@ -2,107 +2,84 @@
   var expDelta = prev.expense > 0 ? ((cur.expense - prev.expense) / prev.expense) * 100 : 0;
   var incDelta = prev.income > 0 ? ((cur.income - prev.income) / prev.income) * 100 : 0;
   var donutItems = cats.map(function(c){ return { name: c.name, value: c.total / 100, color: c.color }; });
+  // 首页仅列出前八类，其余部分也要计入圆环的分母，和右侧百分比一致。
+  var remainder = cur.expense - cats.reduce(function(sum, c){ return sum + c.total; }, 0);
+  if (remainder > 0) donutItems.push({ name: '其余分类', value: remainder / 100, color: '#8996ab' });
   var todayExpense = todayList.filter(function(t){ return t.is_expense; }).reduce(function(s,t){ return s + t.amount_base_cents; }, 0);
+  var period = month === today.slice(0, 7) ? '本月' : monthLabel;
 %>
-
-<div class="grid grid-4 mb16">
-  <div class="stat">
-    <div class="label">本月支出</div>
-    <div class="value amount expense"><%= helpers.fmtAmount(cur.expense) %></div>
-    <div class="delta <%= expDelta > 0 ? 'up' : 'down' %>">
-      环比上月 <%= expDelta >= 0 ? '↑' : '↓' %> <%= Math.abs(expDelta).toFixed(1) %>%
+<section class="summary home-summary mb16" aria-label="<%= monthLabel %>收支与当前资产">
+  <div class="stat balance">
+    <div class="label"><%= period %>结余</div>
+    <div class="value amount"><%= helpers.fmtAmount(cur.net) %></div>
+    <div class="delta">共 <%= cur.count %> 笔 · 日均支出 <%= helpers.fmtAmount(Math.round(cur.expense / daysInMonth)) %></div>
+  </div>
+  <% [{ label: '支出', kind: 'expense', change: expDelta }, { label: '收入', kind: 'income', change: incDelta }].forEach(function(item){ %>
+    <div class="stat">
+      <div class="label"><span class="series-key <%= item.kind %>"></span><%= period + item.label %></div>
+      <div class="value amount <%= item.kind %>"><%= helpers.fmtAmount(cur[item.kind]) %></div>
+      <div class="delta">
+        <% if (!prev[item.kind]) { %>上月无<%= item.label %>
+        <% } else if (!item.change) { %>与上月持平
+        <% } else { %>较上月 <%= item.change > 0 ? '↑' : '↓' %> <%= Math.abs(item.change).toFixed(1) %>%<% } %>
+      </div>
     </div>
-  </div>
-  <div class="stat">
-    <div class="label">本月收入</div>
-    <div class="value amount income"><%= helpers.fmtAmount(cur.income) %></div>
-    <div class="delta <%= incDelta > 0 ? 'down' : 'up' %>">
-      环比上月 <%= incDelta >= 0 ? '↑' : '↓' %> <%= Math.abs(incDelta).toFixed(1) %>%
-    </div>
-  </div>
-  <div class="stat">
-    <div class="label">本月结余</div>
-    <div class="value amount <%= cur.net >= 0 ? 'income' : 'expense' %>"><%= helpers.fmtAmount(cur.net) %></div>
-    <div class="delta">共 <%= cur.count %> 笔 · 日均 <%= helpers.fmtAmount(Math.round(cur.expense / daysInMonth)) %></div>
-  </div>
+  <% }); %>
   <div class="stat">
     <div class="label">净资产</div>
     <div class="value amount <%= overview.net >= 0 ? '' : 'expense' %>"><%= helpers.fmtAmount(overview.net) %></div>
-    <div class="delta">资产 <%= helpers.fmtAmount(overview.assets) %> · 负债 <%= helpers.fmtAmount(overview.liabilities) %></div>
+    <div class="delta"><span>资产 <%= helpers.fmtAmount(overview.assets) %></span> <span>负债 <%= helpers.fmtAmount(overview.liabilities) %></span></div>
   </div>
-</div>
+</section>
 
-<% if (!aiReady) { %>
-  <div class="notice info mb16 row">
-    <span>🤖</span>
-    <span class="spacer">还没有配置 AI 模型，截图记账目前只能使用内置规则解析。<a href="/settings#ai">去配置 →</a></span>
-  </div>
-<% } %>
-
-<div class="grid grid-main">
-  <div>
+<div class="dashboard">
+  <div class="home-ledger">
     <div class="card">
       <div class="card-head">
         <h2>收支趋势</h2>
         <span class="muted small">近 6 个月</span>
         <a class="btn btn-sm btn-ghost" href="/reports">详细报表 →</a>
       </div>
+      <% if (!trend.some(function(t){ return t.expense || t.income; })) { %>
+        <div class="empty">近 6 个月暂无收支记录</div>
+      <% } else { %>
       <div class="chart-box">
         <%- charts.barChart({
           labels: trend.map(function(t){ return helpers.monthShort(t.month); }),
           series: [
-            { name: '支出', color: '#f5222d', data: trend.map(function(t){ return t.expense / 100; }) },
-            { name: '收入', color: '#52c41a', data: trend.map(function(t){ return t.income / 100; }) }
+            { name: '支出', color: '#ef7376', data: trend.map(function(t){ return t.expense / 100; }) },
+            { name: '收入', color: '#1ba98a', data: trend.map(function(t){ return t.income / 100; }) }
           ]
         }) %>
       </div>
+      <% } %>
     </div>
 
     <div class="card">
       <div class="card-head">
         <h2>最近记录</h2>
-        <a class="btn btn-sm btn-ghost" href="/transactions">全部 →</a>
+        <a class="btn btn-sm btn-ghost" href="/transactions">全部账单 →</a>
       </div>
-      <%- include('partials/txn-list', { groups: [ { date: recent[0] ? recent[0].txn_date : '1970-01-01', items: recent, income: 0, expense: 0 } ].filter(function(g){ return g.items.length; }), bulk: false }) %>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <h2>支出构成</h2>
-        <span class="muted small"><%= monthLabel %></span>
-      </div>
-      <% if (!donutItems.length) { %>
-        <div class="empty"><span class="big">📊</span>本月还没有支出记录</div>
-      <% } else { %>
-        <div class="row" style="gap:20px;align-items:flex-start;flex-wrap:wrap">
-          <div style="flex:0 0 200px">
-            <%- charts.donutChart(donutItems, { size: 190, thickness: 26, centerValue: helpers.compactMoney(cur.expense), centerTitle: '本月支出' }) %>
-          </div>
-          <div style="flex:1;min-width:230px">
-            <%- charts.donutLegend(donutItems, cur.expense / 100) %>
-          </div>
-        </div>
-      <% } %>
+      <%- include('partials/txn-list', { groups: recent.length ? [{ items: recent }] : [], bulk: false, inlineDate: true }) %>
     </div>
   </div>
-
-  <div>
-    <div class="card">
-      <div class="card-head"><h2>今日速览</h2><span class="muted small"><%= helpers.relDate(today) %></span></div>
-      <div class="row between mb12">
-        <div>
-          <div class="tiny muted">今日支出</div>
-          <div class="amount expense" style="font-size:20px"><%= helpers.fmtAmount(todayExpense) %></div>
-        </div>
-        <div class="right">
-          <div class="tiny muted">今日笔数</div>
-          <div class="amount" style="font-size:20px"><%= todayList.length %></div>
-        </div>
+  <div class="home-plans">
+    <div class="card today-card">
+      <div class="card-head">
+        <h2>今日速览</h2>
+        <time class="muted small" datetime="<%= today %>"><%= today.slice(5).replace('-', ' 月 ') %> 日 <%= helpers.weekdayOf(today) %></time>
       </div>
-      <div class="row">
-        <a class="btn btn-primary btn-block" href="/transactions/new"><svg class="icon sm"><use href="#i-plus"></use></svg>记一笔</a>
+      <div class="today-total">
+        <span>支出 <b class="amount expense"><%= helpers.fmtAmount(todayExpense) %></b></span>
+        <span>共 <b class="amount"><%= todayList.length %></b> 笔</span>
+      </div>
+      <div class="today-actions">
+        <a class="btn btn-primary" href="/transactions/new"><svg class="icon sm"><use href="#i-plus"></use></svg>记一笔</a>
         <a class="btn" href="/ai"><svg class="icon sm"><use href="#i-bot"></use></svg>截图记账</a>
       </div>
+      <% if (!aiReady) { %>
+        <div class="small muted mt8">截图记账仅使用内置规则，<a href="/settings#ai">配置 AI 模型</a></div>
+      <% } %>
     </div>
 
     <% if (pendingReimburse.count) { %>
@@ -122,17 +99,18 @@
         <a class="btn btn-sm btn-ghost" href="/budgets">管理 →</a>
       </div>
       <% if (!budgets.length) { %>
-        <div class="empty" style="padding:20px 8px"><span class="big">🎯</span>还没有设置预算<div class="small mt8"><a href="/budgets">创建一个预算</a>，超支时会自动提醒你</div></div>
+        <div class="empty">还没有设置预算<div class="small mt8"><a href="/budgets">创建一个预算</a>，超支时会自动提醒你</div></div>
       <% } else { %>
         <% budgets.forEach(function(b){ %>
-          <div class="mb12">
+          <div class="budget-line">
             <div class="row between small">
               <span class="bold"><%= b.icon || '🎯' %> <%= b.name %></span>
               <span class="<%= b.ratio >= 100 ? 'amount expense' : 'muted' %>"><%= helpers.fmtAmount(b.used) %> / <%= helpers.fmtAmount(b.amount_cents) %></span>
             </div>
             <div class="mt8"><%- charts.progressBar(b.used, b.amount_cents) %></div>
-            <div class="tiny muted mt8">
-              <% if (b.ratio >= 100) { %>
+            <div class="row between small muted mt8">
+              <span><%= b.ratio.toFixed(1) %>%</span>
+              <% if (b.ratio > 100) { %>
                 已超支 <%= helpers.fmtAmount(b.used - b.amount_cents) %>
               <% } else { %>
                 还剩 <%= helpers.fmtAmount(Number(b.amount_cents) - b.used) %>（<%= b.rangeLabel %>）
@@ -144,10 +122,47 @@
     </div>
 
     <div class="card">
+      <div class="card-head">
+        <h2>支出构成</h2>
+        <span class="muted small"><%= monthLabel %></span>
+      </div>
+      <% if (!donutItems.length) { %>
+        <div class="empty">该月还没有支出记录</div>
+      <% } else { %>
+        <div class="breakdown">
+          <div class="breakdown-ring">
+            <%- charts.donutChart(donutItems, { size: 150, thickness: 17, centerValue: helpers.compactMoney(cur.expense), centerTitle: '支出合计' }) %>
+          </div>
+          <div class="breakdown-list">
+            <%- charts.donutLegend(donutItems, cur.expense / 100) %>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  </div>
+  <div class="home-more">
+    <div class="card">
+      <div class="card-head"><h2>账户余额</h2><a class="btn btn-sm btn-ghost" href="/accounts">管理 →</a></div>
+      <% if (!overview.accounts.length) { %>
+        <div class="empty" style="padding:16px"><a href="/accounts">添加账户</a></div>
+      <% } else { %>
+        <% overview.accounts.slice(0, 6).forEach(function(a){ %>
+          <div class="row between home-account">
+            <span><%= a.icon %> <%= a.name %></span>
+            <span class="amount <%= Number(a.balance_cents) < 0 ? 'expense' : '' %>"><%= helpers.money(a.balance_cents, a.currency) %></span>
+          </div>
+        <% }); %>
+        <% if (overview.accounts.length > 6) { %>
+          <div class="tiny muted mt8">还有 <%= overview.accounts.length - 6 %> 个账户…</div>
+        <% } %>
+      <% } %>
+    </div>
+
+    <div class="card">
       <div class="card-head"><h2>订阅扣费</h2><a class="btn btn-sm btn-ghost" href="/subscriptions">管理 →</a></div>
       <% if (!subs || !subs.live.length) { %>
-        <div class="empty" style="padding:20px 8px"><span class="big">🧾</span>还没有订阅
-          <div class="small mt8">把 Netflix、云盘、服务器这类自动续费登记进来，<a href="/subscriptions">现在添加</a></div>
+        <div class="empty">还没有订阅
+          <div class="small mt8"><a href="/subscriptions">现在添加</a></div>
         </div>
       <% } else { %>
         <div class="row between small">
@@ -166,23 +181,6 @@
             </div>
           <% }); %>
         </div>
-      <% } %>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>账户余额</h2><a class="btn btn-sm btn-ghost" href="/accounts">管理 →</a></div>
-      <% if (!overview.accounts.length) { %>
-        <div class="empty" style="padding:16px"><a href="/accounts">添加账户</a></div>
-      <% } else { %>
-        <% overview.accounts.slice(0, 6).forEach(function(a){ %>
-          <div class="row between" style="padding:6px 0;border-bottom:1px dashed var(--border)">
-            <span><%= a.icon %> <%= a.name %></span>
-            <span class="amount <%= Number(a.balance_cents) < 0 ? 'expense' : '' %>"><%= helpers.money(a.balance_cents, a.currency) %></span>
-          </div>
-        <% }); %>
-        <% if (overview.accounts.length > 6) { %>
-          <div class="tiny muted mt8">还有 <%= overview.accounts.length - 6 %> 个账户…</div>
-        <% } %>
       <% } %>
     </div>
 
@@ -208,7 +206,7 @@
             <span><%= g.icon %> <%= g.name %></span>
             <span class="muted"><%= p.toFixed(0) %>%</span>
           </div>
-          <div class="mt8"><%- charts.progressBar(g.saved_cents, g.target_cents, { color: '#52c41a' }) %></div>
+          <div class="mt8"><%- charts.progressBar(g.saved_cents, g.target_cents, { color: '#1ba98a' }) %></div>
         </div>
       <% }); %>
     </div>
