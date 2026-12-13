@@ -27,8 +27,8 @@
 **🔒 安全与工程质量**
 
 - 累计 90+ 项修复：存储型 XSS、CSRF、越权（IDOR）、SSRF、会话与邀请码、时区、备份一致性、统计口径等
-- 回归测试体系：8 套件 260 断言（关于页/设置管理/AI 对话/AI 识别/附件/模型列表/订阅/预算）+ 静态自检，CI 测试门禁通过后才构建镜像
-- 双架构镜像（amd64 / arm64）随 tag 自动发布
+- 回归测试体系：9 套件 288 断言（关于页/设置管理/AI 对话/AI 识别/附件/模型列表/订阅/预算/账单详情）+ 静态自检，CI 测试门禁通过后才构建镜像
+- 双架构镜像（linux/amd64 和 linux/arm64）在主分支更新及推送版本标签后自动发布到 GHCR
 
 ## 🚀 快速开始
 
@@ -61,6 +61,14 @@ docker compose up -d
 - **升级**：`docker compose pull && docker compose up -d`（数据在 `./data`，升级不丢账）
 - **手机访问**：同一局域网浏览器直接打开，已完整适配移动端
 - 其他部署方式（源码运行 / 飞牛 fnOS 应用包）见源仓库文档，同样适用
+
+### Docker 镜像发布
+
+镜像地址为 `ghcr.io/panda-995/homeledger`。GitHub Actions 在回归测试和静态检查通过后构建镜像，推送后再校验两种架构。
+
+- 推送到 `main` 时更新 `latest`，并发布 `sha-<提交短哈希>`，可用后者固定部署版本。
+- 推送版本标签（如 `v1.8.1`）时发布 `1.8.1`、`1.8` 和对应的提交哈希标签，保留 `main` 的 `latest`。
+- 需要手动重建时，在 GitHub 的 Actions 页面选择 `Build & Publish Docker Image (GHCR)`，点击 `Run workflow` 并选择分支或标签。
 
 ## 🗣️ AI 助手自动记账（Hermes / OpenClaw）
 
