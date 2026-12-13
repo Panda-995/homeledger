@@ -273,43 +273,75 @@
     const form = $('#txn-form');
     if (!form) return;
 
-    // 类型切换（保留已填内容）
-    $$('.type-tabs [data-type]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const type = btn.dataset.type;
-        $('#f-type').value = type;
-        $$('.type-tabs [data-type]').forEach((b) => b.classList.toggle('active', b === btn));
-        $$('[data-for-type]').forEach((el) => {
-          const kinds = el.dataset.forType.split(',');
-          el.classList.toggle('hidden', !kinds.includes(type));
-        });
-        $$('[data-not-type]').forEach((el) => {
-          const kinds = el.dataset.notType.split(',');
-          el.classList.toggle('hidden', kinds.includes(type));
-        });
-        if (type === 'transfer') $('#f-cat-wrap') && $('#f-cat-wrap').classList.add('hidden');
-        else $('#f-cat-wrap') && $('#f-cat-wrap').classList.remove('hidden');
-        // 分类区块按 data-cat-kind 切换（.cat-kind 是历史遗留的死选择器，已移除）
-      });
-    });
+    const typeInput = $('#f-type');
+    const category = $('#f-category');
+    const more = $('#extraTrigger');
+    const extra = $('#extraTypes');
+    const categoryLabel = $('#cat-hint');
+    const types = $$('[data-type]', form);
+    const accountLabels = {
+      expense: '支付账户', income: '收款账户', transfer: '从账户', lend: '从哪个账户借出',
+      borrow: '收到哪个账户', repay_receive: '收款账户', repay_pay: '付款账户',
+      invest_buy: '付款账户', invest_sell: '收款账户',
+    };
 
-    // 分类选择
-    $$('.cat-item').forEach((item) => {
-      item.addEventListener('click', (e) => {
-        e.preventDefault();
-        $('#f-category').value = item.dataset.id;
-        $$('.cat-item').forEach((i) => i.classList.toggle('selected', i === item));
-        const hint = $('#cat-hint');
-        if (hint) hint.textContent = item.dataset.path || item.dataset.name || '';
+    function toggleExtra(open) {
+      more.setAttribute('aria-expanded', String(open));
+      extra.hidden = !open;
+    }
+    more.addEventListener('click', () => toggleExtra(extra.hidden));
+    function applyType(type) {
+      const changed = typeInput.value !== type;
+      typeInput.value = type;
+      const selected = types.find(button => button.dataset.type === type);
+      types.forEach(button => {
+        button.classList.toggle('active', button === selected);
+        button.setAttribute('aria-pressed', String(button === selected));
       });
-    });
-    $$('.cat-parent').forEach((p) => {
-      p.addEventListener('click', (e) => {
-        e.preventDefault();
-        const wrap = p.closest('.cat-group');
-        $$('.cat-children', wrap).forEach((c) => c.classList.toggle('hidden'));
+      const extended = selected && extra.contains(selected);
+      more.classList.toggle('active', !!extended);
+      $('span', more).textContent = extended ? selected.textContent : '更多';
+      toggleExtra(false);
+      $('#acc-label').textContent = accountLabels[type] || '账户';
+      $$('[data-for-type]', form).forEach(el => {
+        el.classList.toggle('hidden', !el.dataset.forType.split(',').includes(type));
       });
+      const noCategory = type === 'transfer' || type === 'adjust';
+      $('#f-cat-wrap').classList.toggle('hidden', noCategory);
+      const kind = type === 'income' ? 'income' : 'expense';
+      $$('.cat-section', form).forEach(section => {
+        section.classList.toggle('hidden', section.dataset.catKind !== kind);
+      });
+      const chosen = $('.cat-section:not(.hidden) .cat-item.selected', form);
+      if (changed) category.value = !noCategory && chosen ? chosen.dataset.id : '';
+      if (chosen || changed) categoryLabel.textContent = chosen ? chosen.dataset.path : '未选择';
+    }
+    types.forEach(button => button.addEventListener('click', () => applyType(button.dataset.type)));
+    applyType(typeInput.value);
+
+    // 每种收支类型各自记住已选分类。浏览一级分类时不会提交新的值。
+    $$('.cat-section', form).forEach(section => {
+      const parents = $$('.cat-parent', section);
+      const groups = $$('.cat-group', section);
+      const selected = $('.cat-item.selected', section);
+      function showGroup(id) {
+        parents.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.target === id)));
+        groups.forEach(group => { group.hidden = group.id !== id; });
+      }
+      if (parents.length) {
+        showGroup(selected ? selected.closest('.cat-group').id : parents[0].dataset.target);
+        const current = $('.cat-parent[aria-pressed="true"]', section);
+        const rail = $('.category-tabs', section);
+        rail.scrollTop = current.offsetTop - rail.offsetTop;
+        rail.scrollLeft = current.offsetLeft - rail.offsetLeft;
+      }
+      parents.forEach(button => button.addEventListener('click', () => showGroup(button.dataset.target)));
+      $$('.cat-item', section).forEach(item => item.addEventListener('click', event => {
+        event.preventDefault();
+        category.value = item.dataset.id;
+        $$('.cat-item', section).forEach(other => other.classList.toggle('selected', other === item));
+        categoryLabel.textContent = item.dataset.path;
+      }));
     });
 
     // 分账行
@@ -1276,43 +1308,61 @@
   }
 
   /* ============================ 侧栏滚动记忆 ============================ */
-  function initSidebar() {
-    const sb = document.querySelector('.sidebar');
-    if (!sb) return;
-    // JS 可用才启用抽屉显示（CSS 用 body.nav-ready 覆盖移动端 display:none）
-    document.body.classList.add('nav-ready');
-
-    // 移动端抽屉：汉堡开 / 遮罩与关闭钮与链接点击关 / Esc 关
-    const burger = $('#navBurger');
-    const mask = $('#drawerMask');
-    const closeBtn = $('#navDrawerClose');
-    const close = () => document.body.classList.remove('nav-open');
-    if (burger && mask) {
-      burger.addEventListener('click', () => document.body.classList.toggle('nav-open'));
-      mask.addEventListener('click', close);
-      if (closeBtn) closeBtn.addEventListener('click', close);
-      sb.addEventListener('click', (e) => { if (e.target.closest('a, select')) close(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  function initSwitchers() {
+    const balances = $('.balances');
+    if (balances) {
+      document.addEventListener('click', e => {
+        if (!balances.contains(e.target) && window.matchMedia('(min-width: 821px)').matches) balances.open = false;
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && balances.open) {
+          balances.open = false;
+          $('summary', balances).focus();
+        }
+      });
     }
-
-    const KEY = 'hl-sidebar-scroll';
-    // 跳转后恢复上次的内部滚动位置，菜单不会"跳回开头"
-    const saved = sessionStorage.getItem(KEY);
-    if (saved) sb.scrollTop = Number(saved) || 0;
-    sb.addEventListener('scroll', () => {
-      try { sessionStorage.setItem(KEY, String(sb.scrollTop)); } catch (e) { /* 隐私模式下忽略 */ }
-    }, { passive: true });
-    // 保证当前高亮项在可视范围内
-    const active = sb.querySelector('.nav-item.active');
-    if (active) {
-      const r = active.getBoundingClientRect();
-      const sr = sb.getBoundingClientRect();
-      if (r.top < sr.top + 8) sb.scrollTop += r.top - sr.top - 8;
-      else if (r.bottom > sr.bottom - 8) sb.scrollTop += r.bottom - sr.bottom + 8;
-    }
+    $$('[data-switcher]').forEach(container => {
+      const buttons = $$('.view-tabs button[aria-controls]', container);
+      const report = container.classList.contains('report-views');
+      function activate(button) {
+        buttons.forEach(other => {
+          const active = other === button;
+          other.setAttribute('aria-pressed', String(active));
+          document.getElementById(other.getAttribute('aria-controls')).hidden = !active;
+        });
+        if (report) {
+          const hash = '#' + button.getAttribute('aria-controls');
+          $$('.report-dates form').forEach(form => { form.action = '/reports' + hash; });
+          $$('.report-presets a').forEach(link => { link.hash = hash; });
+        }
+      }
+      buttons.forEach(button => button.addEventListener('click', () => {
+        activate(button);
+        if (report) history.replaceState(null, '', '#' + button.getAttribute('aria-controls'));
+      }));
+      if (report) {
+        const requested = location.hash.slice(1) || (new URLSearchParams(location.search).has('top') ? 'byCategory' : '');
+        activate(buttons.find(b => b.getAttribute('aria-controls') === requested) || buttons[0]);
+      }
+    });
   }
 
-  /* ============================ 顶栏用户菜单 ============================ */
+  function initSidebar() {
+    const menu = $('#sidebarNav');
+    if (!menu) return;
+    $('#navBurger').addEventListener('click', () => {
+      menu.showModal();
+      document.body.classList.add('nav-open');
+    });
+    $('#navDrawerClose').addEventListener('click', () => menu.close());
+    menu.addEventListener('close', () => document.body.classList.remove('nav-open'));
+    menu.addEventListener('click', (e) => {
+      if (e.target !== menu) return;
+      const box = menu.getBoundingClientRect();
+      if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) menu.close();
+    });
+  }
+
   function initUserMenu() {
     const btn = $('#userMenuBtn');
     const drop = $('#userMenuDrop');
@@ -1374,6 +1424,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     initSidebar();
+    initSwitchers();
     initUserMenu();
     initAvatarUpload();
     initTxnForm();

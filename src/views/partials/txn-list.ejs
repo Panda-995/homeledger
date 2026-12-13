@@ -30,21 +30,21 @@
             <input type="checkbox" class="bulk-item" aria-label="选择这笔记录" name="ids" value="<%= t.id %>" form="bulk-form">
           <% } %>
           <div class="txn-ico" style="background:<%= t.category_color ? t.category_color + '18' : 'var(--card-2)' %>"><%= t.category_icon || t.type_icon %></div>
+          <% if (showDate) { %><time class="record-date" datetime="<%= t.txn_date %>" title="<%= t.txn_date %>"><%= helpers.relDate(t.txn_date) %></time><% } %>
           <div class="txn-main">
             <div class="txn-title">
+              <% if (t.merchant) { %><span class="txn-merchant"><%= t.merchant %></span><% } %>
               <% if (t.category_id && t.type !== 'transfer') { %>
                 <%# 点分类名即按该分类筛选（transfers 无分类语义，保持纯文本） %>
                 <a class="txn-cat" href="/transactions?category_id=<%= t.category_id %>" title="查看该分类的全部记录"><%= t.category_name || t.type_label %></a>
               <% } else { %>
                 <span><%= t.type === 'transfer' ? '转账' : (t.category_name || t.type_label) %></span>
               <% } %>
-              <% if (t.category_parent && t.type !== 'transfer') { %><span class="tiny muted"><%= t.category_parent %></span><% } %>
-              <%# 商家与备注同时直接可见（此前二选一显示） %>
-              <% if (t.merchant) { %><span class="txn-merchant"><%= t.merchant %></span><% } %>
+              <% if (!showDate && t.category_parent && t.type !== 'transfer') { %><span class="tiny muted"><%= t.category_parent %></span><% } %>
               <% if (t.note) { %><span class="note"><%= t.note %></span><% } %>
             </div>
             <div class="txn-sub">
-              <% if (showDate) { %><time datetime="<%= t.txn_date %>" title="<%= t.txn_date %>"><%= helpers.relDate(t.txn_date) %></time><% } %>
+              <% if (showDate) { %><time class="inline-date" datetime="<%= t.txn_date %>"><%= helpers.relDate(t.txn_date) %> ·</time><% } %>
               <% if (t.type === 'transfer' || t.type === 'invest_buy' || t.type === 'invest_sell') { %>
                 <span><%= t.account_name || '—' %></span><span>→</span><span><%= t.to_account_name || '—' %></span>
               <% } else { %>

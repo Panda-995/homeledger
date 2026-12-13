@@ -15,7 +15,7 @@ const C = {
   textStrong: 'var(--text)',
   income: 'var(--income)',
   expense: 'var(--expense)',
-  primary: '#4f7cff',
+  primary: '#35917a',
 };
 
 function nf(n, d = 2) {
@@ -234,7 +234,7 @@ function calendarHeatmap({ month, days = [], today = '' } = {}) {
 function progressBar(used, total, { color = C.primary, height = 8, warn = false } = {}) {
   const p = total > 0 ? Math.min((used / total) * 100, 100) : 0;
   const over = used > total;
-  const c = over || warn ? '#f5222d' : p > 80 ? '#fa8c16' : color;
+  const c = over || warn ? '#ce523e' : p > 80 ? '#d68a35' : color;
   return `<div class="progress" style="height:${height}px"><i style="width:${p.toFixed(1)}%;background:${c}"></i></div>`;
 }
 

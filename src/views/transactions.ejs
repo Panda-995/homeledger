@@ -4,42 +4,57 @@
     var parts = [];
     Object.keys(o).forEach(function(k){
       if (o[k] === '' || o[k] === null || o[k] === undefined) return;
-      var key = k === 'categoryId' ? 'category_id' : k === 'accountId' ? 'account_id' : k === 'memberId' ? 'member_id' : k === 'tagId' ? 'tag_id' : k;
+      var key = k === 'keyword' ? 'q' : k === 'categoryId' ? 'category_id' : k === 'accountId' ? 'account_id' : k === 'memberId' ? 'member_id' : k === 'tagId' ? 'tag_id' : k;
       parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(o[k]));
     });
     return parts.length ? '?' + parts.join('&') : '';
   };
-  var monthNow = new Date();
-  var curMonth = monthNow.getFullYear() + '-' + String(monthNow.getMonth() + 1).padStart(2, '0');
+  var detailed = f.type || f.kind || f.categoryId || f.accountId || f.memberId || f.tagId || f.source || f.reimbursable || f.sort !== 'date_desc';
+  var filtered = detailed || f.keyword || f.month || f.from || f.to;
+  var curMonth = today.slice(0, 7);
+  var activeType = TXN_TYPES.find(function(t){ return t.key === f.type; });
+  var filterState = activeType ? activeType.label : f.kind === 'expense' ? '只看支出' : f.kind === 'income' ? '只看收入' : '已筛选';
 %>
 
-<div class="card tight mb16 bill-filters">
-  <div class="row wrap chip-row mb12">
+<div class="bill-layout">
+  <form method="get" action="/transactions" class="card bill-filters">
+    <div class="bill-filter-title">
+      <h2>筛选账单</h2>
+      <% if (filtered) { %><a class="small" href="/transactions">清空筛选</a><% } %>
+    </div>
+    <div class="chip-row">
     <a class="chip <%= !f.month && !f.from && !f.to ? 'primary' : '' %>" href="/transactions<%= qs({ month:'', from:'', to:'', page:1 }) %>">全部</a>
     <a class="chip <%= f.month === curMonth ? 'primary' : '' %>" href="/transactions<%= qs({ month: curMonth, from:'', to:'', page:1 }) %>">本月</a>
     <a class="chip <%= f.from === helpers.addDays(today, -6) && f.to === today ? 'primary' : '' %>" href="/transactions<%= qs({ month:'', from: helpers.addDays(today, -6), to: today, page:1 }) %>">近 7 天</a>
     <a class="chip <%= f.from === helpers.addDays(today, -29) && f.to === today ? 'primary' : '' %>" href="/transactions<%= qs({ month:'', from: helpers.addDays(today, -29), to: today, page:1 }) %>">近 30 天</a>
     <a class="chip <%= f.from === today.slice(0,4) + '-01-01' && f.to === today.slice(0,4) + '-12-31' ? 'primary' : '' %>" href="/transactions<%= qs({ month:'', from: today.slice(0,4) + '-01-01', to: today.slice(0,4) + '-12-31', page:1 }) %>"><%= today.slice(0,4) %> 年</a>
-    <span class="filter-divider"></span>
-    <a class="chip <%= f.type === '' && f.kind === '' ? 'primary' : '' %>" href="/transactions<%= qs({ type:'', kind:'', page:1 }) %>">不限类型</a>
-    <a class="chip <%= f.kind === 'expense' ? 'primary' : '' %>" href="/transactions<%= qs({ kind:'expense', type:'', page:1 }) %>">只看支出</a>
-    <a class="chip <%= f.kind === 'income' ? 'primary' : '' %>" href="/transactions<%= qs({ kind:'income', type:'', page:1 }) %>">只看收入</a>
-    <a class="chip <%= f.type === 'transfer' ? 'primary' : '' %>" href="/transactions<%= qs({ type:'transfer', kind:'', page:1 }) %>">只看转账</a>
-    <a class="chip <%= f.reimbursable === 'yes' ? 'primary' : '' %>" href="/transactions<%= qs({ reimbursable:'yes', page:1 }) %>">待报销</a>
-    <a class="chip <%= f.source === 'ai_screenshot' ? 'primary' : '' %>" href="/transactions<%= qs({ source:'ai_screenshot', page:1 }) %>">AI 记账</a>
-    <a class="chip <%= f.source === 'import' ? 'primary' : '' %>" href="/transactions<%= qs({ source:'import', page:1 }) %>">导入</a>
-    <a class="chip <%= f.source === 'subscription' ? 'primary' : '' %>" href="/transactions<%= qs({ source:'subscription', page:1 }) %>">订阅</a>
-  </div>
-
-  <form method="get" action="/transactions" class="bill-fields">
-    <div class="field bill-search">
-      <input type="search" name="q" value="<%= f.keyword %>" placeholder="搜索备注 / 商家 / 分类 / 金额">
     </div>
-    <div class="field"><select name="type">
+    <div class="bill-actions">
+      <div class="bill-search"><input type="search" name="q" value="<%= f.keyword %>" aria-label="搜索账单" placeholder="搜索商家、分类或备注"></div>
+      <button class="btn btn-primary" type="submit" aria-label="搜索账单"><svg class="icon"><use href="#i-search"></use></svg></button>
+    </div>
+    <% ['month','from','to','kind','source','reimbursable'].forEach(function(k){ if (f[k]) { %>
+      <input type="hidden" name="<%= k %>" value="<%= f[k] %>">
+    <% } }); %>
+    <% if (f.tagId) { %><input type="hidden" name="tag_id" value="<%= f.tagId %>"><% } %>
+    <details class="advanced">
+      <summary><svg class="icon sm"><use href="#i-filter"></use></svg>更多筛选<% if (detailed) { %><span class="filter-state"><%= filterState %></span><% } %><svg class="icon sm"><use href="#i-chevron-down"></use></svg></summary>
+      <div class="filter-kinds">
+    <a class="chip <%= f.type === '' && f.kind === '' ? 'primary' : '' %>" href="/transactions<%= qs({ type:'', kind:'', page:1 }) %>">不限类型</a>
+    <a class="chip <%= !f.type && f.kind === 'expense' ? 'primary' : '' %>" href="/transactions<%= qs({ kind:'expense', type:'', page:1 }) %>">只看支出</a>
+    <a class="chip <%= !f.type && f.kind === 'income' ? 'primary' : '' %>" href="/transactions<%= qs({ kind:'income', type:'', page:1 }) %>">只看收入</a>
+    <a class="chip <%= f.type === 'transfer' ? 'primary' : '' %>" href="/transactions<%= qs({ type:'transfer', kind:'', page:1 }) %>">只看转账</a>
+    <a class="chip <%= f.reimbursable === 'yes' ? 'primary' : '' %>" href="/transactions<%= qs({ reimbursable:f.reimbursable === 'yes' ? '' : 'yes', page:1 }) %>">待报销</a>
+    <a class="chip <%= f.source === 'ai_screenshot' ? 'primary' : '' %>" href="/transactions<%= qs({ source:f.source === 'ai_screenshot' ? '' : 'ai_screenshot', page:1 }) %>">AI 记账</a>
+    <a class="chip <%= f.source === 'import' ? 'primary' : '' %>" href="/transactions<%= qs({ source:f.source === 'import' ? '' : 'import', page:1 }) %>">导入</a>
+    <a class="chip <%= f.source === 'subscription' ? 'primary' : '' %>" href="/transactions<%= qs({ source:f.source === 'subscription' ? '' : 'subscription', page:1 }) %>">订阅</a>
+      </div>
+      <div class="bill-fields">
+    <div class="field"><select name="type" aria-label="账单类型">
       <option value="">全部类型</option>
       <% TXN_TYPES.forEach(function(t){ %><option value="<%= t.key %>" <%= f.type === t.key ? 'selected' : '' %>><%= t.icon %> <%= t.label %></option><% }); %>
     </select></div>
-    <div class="field"><select name="category_id">
+    <div class="field"><select name="category_id" aria-label="分类">
       <option value="">全部分类</option>
       <optgroup label="支出">
         <% form.expenseCats.filter(function(c){ return !c.parent_id; }).forEach(function(c){ %>
@@ -58,31 +73,27 @@
         <% }); %>
       </optgroup>
     </select></div>
-    <div class="field"><select name="account_id">
+    <div class="field"><select name="account_id" aria-label="账户">
       <option value="">全部账户</option>
       <% form.accounts.forEach(function(a){ %><option value="<%= a.id %>" <%= Number(f.accountId) === Number(a.id) ? 'selected' : '' %>><%= a.icon %> <%= a.name %></option><% }); %>
     </select></div>
-    <div class="field"><select name="member_id">
+    <div class="field"><select name="member_id" aria-label="成员">
       <option value="">全部成员</option>
       <% form.members.forEach(function(m){ %><option value="<%= m.user_id %>" <%= Number(f.memberId) === Number(m.user_id) ? 'selected' : '' %>><%= m.display_name %></option><% }); %>
     </select></div>
-    <div class="field"><select name="sort">
+    <div class="field"><select name="sort" aria-label="排序">
       <option value="date_desc" <%= f.sort === 'date_desc' ? 'selected' : '' %>>最新在前</option>
       <option value="date_asc" <%= f.sort === 'date_asc' ? 'selected' : '' %>>最早在前</option>
       <option value="amount_desc" <%= f.sort === 'amount_desc' ? 'selected' : '' %>>金额从大到小</option>
       <option value="amount_asc" <%= f.sort === 'amount_asc' ? 'selected' : '' %>>金额从小到大</option>
     </select></div>
-    <div class="bill-actions">
-      <button class="btn btn-primary" type="submit">筛选</button>
-      <% if (f.keyword || f.type || f.kind || f.categoryId || f.accountId || f.memberId || f.month || f.from || f.to || f.source || f.reimbursable) { %>
-        <a class="btn btn-ghost" href="/transactions">清空</a>
-      <% } %>
-    </div>
+        <button class="btn btn-primary" type="submit">应用筛选</button>
+      </div>
+    </details>
   </form>
-</div>
-
-<div class="bill-totals mb12">
-    <span class="muted small">共 <b><%= result.total %></b> 笔</span>
+  <div class="bill-result">
+<div class="bill-totals">
+    <span class="muted small"><%= f.month ? f.month + " · " : "" %>共 <b><%= result.total %></b> 笔</span>
     <span class="small">支出 <b class="amount expense"><%= helpers.fmtAmount(result.sum.expense) %></b></span>
     <span class="small">收入 <b class="amount income"><%= helpers.fmtAmount(result.sum.income) %></b></span>
     <span class="small">结余 <b class="amount <%= (result.sum.income - result.sum.expense) >= 0 ? 'income' : 'expense' %>"><%= helpers.fmtAmount(result.sum.income - result.sum.expense) %></b></span>
@@ -140,3 +151,5 @@
     </div>
   </div>
 </form>
+  </div>
+</div>

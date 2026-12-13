@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf" content="<%= csrf %>">
-<meta name="theme-color" content="#4f7cff">
+<meta name="theme-color" content="#155849">
 <title><%= title ? title + ' · ' + siteName : siteName %></title>
 <link rel="stylesheet" href="/static/css/app.css?v=<%= typeof assetV !== 'undefined' ? assetV.css : '' %>">
 <link rel="manifest" href="/static/manifest.webmanifest">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📒</text></svg>">
+<link rel="icon" href="/static/mark.svg">
 </head>
 <body>
 <div class="auth-wrap">
   <div class="auth-card">
     <div class="auth-brand">
-      <div class="brand-logo">📒</div>
+      <img src="/static/mark.svg" width="44" height="44" alt="">
       <div>
         <b><%= siteName %></b>
-        <span>自托管 · 全类型记账 · AI 截图自动记账</span>
+        <span>家庭收支与资产管理</span>
       </div>
     </div>
     <% if (flash) { %>

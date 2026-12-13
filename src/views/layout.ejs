@@ -4,51 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf" content="<%= csrf %>">
-<meta name="theme-color" content="#3d6df5">
+<meta name="theme-color" content="#155849">
 <meta name="color-scheme" content="light dark">
 <title><%= title ? title + ' · ' + siteName : siteName %></title>
 <link rel="stylesheet" href="/static/css/app.css?v=<%= assetV.css %>">
 <link rel="manifest" href="/static/manifest.webmanifest">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233d6df5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M19 5v14H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2Z'/><path d='M8 3v18'/><path d='M13 8h3'/><path d='M13 12h3'/></svg>">
+<link rel="icon" href="/static/mark.svg">
 </head>
 <body>
 <%- include('partials/icons') %>
-<div class="shell">
-
-  <aside class="sidebar" id="sidebarNav">
-    <div class="brand">
-      <div class="brand-logo"><svg class="icon"><use href="#i-wallet"></use></svg></div>
-      <div><%= siteName %></div>
-      <button class="nav-drawer-close" id="navDrawerClose" type="button" aria-label="关闭菜单">
-        <svg class="icon"><use href="#i-x"></use></svg>
-      </button>
-    </div>
-
-    <% if (ledgers && ledgers.length) { %>
-    <form class="ledger-switch" method="post" action="/ledgers/switch">
-      <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <input type="hidden" name="back" value="<%= path %>">
-      <select aria-label="当前账本" name="ledger_id" onchange="this.form.submit()">
-        <% ledgers.forEach(function(l){ %>
-          <option value="<%= l.id %>" <%= ledger && ledger.id === l.id ? 'selected' : '' %>><%= l.icon %> <%= l.name %><%= l.kind === 'family' ? '（家庭）' : '' %></option>
-        <% }); %>
-      </select>
-    </form>
-    <% } %>
-
+<%
+  var mainLinks = [['home', '/', '总览'], ['transactions', '/transactions', '账单'], ['calendar', '/calendar', '日历'], ['reports', '/reports', '报表'], ['accounts', '/accounts', '账户']];
+  var writable = ledger && canWrite(ledger.role);
+%>
+<dialog class="sidebar" id="sidebarNav" aria-labelledby="navLabel">
+  <div class="menu-head"><h2 id="navLabel">全部功能</h2>
+    <button class="btn btn-icon btn-ghost" id="navDrawerClose" type="button" aria-label="关闭菜单"><svg class="icon"><use href="#i-x"></use></svg></button>
+  </div>
     <nav>
       <div class="nav-group">
         <div class="nav-title">记账</div>
         <a class="nav-item <%= activeNav === 'home' ? 'active' : '' %>" href="/"><svg class="icon"><use href="#i-house"></use></svg>总览</a>
-        <% if (canWrite(ledger.role)) { %><a class="nav-item <%= activeNav === 'new' ? 'active' : '' %>" href="/transactions/new"><svg class="icon"><use href="#i-pencil"></use></svg>记一笔</a><% } %>
+        <% if (writable) { %><a class="nav-item <%= activeNav === 'new' ? 'active' : '' %>" href="/transactions/new"><svg class="icon"><use href="#i-pencil"></use></svg>记一笔</a><% } %>
         <a class="nav-item <%= activeNav === 'transactions' ? 'active' : '' %>" href="/transactions"><svg class="icon"><use href="#i-list"></use></svg>账单明细</a>
         <a class="nav-item <%= activeNav === 'calendar' ? 'active' : '' %>" href="/calendar"><svg class="icon"><use href="#i-calendar-days"></use></svg>记账日历</a>
         <a class="nav-item <%= activeNav === 'ai' ? 'active' : '' %>" href="/ai"><svg class="icon"><use href="#i-bot"></use></svg>AI 截图记账</a>
-      </div>
-
-      <div class="nav-group">
-        <div class="nav-title">分析</div>
-        <a class="nav-item <%= activeNav === 'reports' ? 'active' : '' %>" href="/reports"><svg class="icon"><use href="#i-chart-column"></use></svg>报表分析</a>
         <a class="nav-item <%= activeNav === 'search' ? 'active' : '' %>" href="/search"><svg class="icon"><use href="#i-search"></use></svg>搜索筛选</a>
       </div>
 
@@ -63,10 +43,11 @@
       </div>
 
       <div class="nav-group">
-        <div class="nav-title">数据</div>
+        <div class="nav-title">数据与分析</div>
+        <a class="nav-item <%= activeNav === 'reports' ? 'active' : '' %>" href="/reports"><svg class="icon"><use href="#i-chart-column"></use></svg>报表分析</a>
         <a class="nav-item <%= activeNav === 'categories' ? 'active' : '' %>" href="/categories"><svg class="icon"><use href="#i-tag"></use></svg>分类管理</a>
         <a class="nav-item <%= activeNav === 'tags' ? 'active' : '' %>" href="/tags"><svg class="icon"><use href="#i-tags"></use></svg>标签管理</a>
-        <% if (canWrite(ledger.role)) { %><a class="nav-item <%= activeNav === 'import' ? 'active' : '' %>" href="/import"><svg class="icon"><use href="#i-download"></use></svg>账单导入</a><% } %>
+        <% if (writable) { %><a class="nav-item <%= activeNav === 'import' ? 'active' : '' %>" href="/import"><svg class="icon"><use href="#i-download"></use></svg>账单导入</a><% } %>
         <a class="nav-item <%= activeNav === 'export' ? 'active' : '' %>" href="/export"><svg class="icon"><use href="#i-upload"></use></svg>导出备份</a>
       </div>
 
@@ -83,37 +64,45 @@
       </div>
     </nav>
 
-    <div class="sidebar-foot">
-      <div class="row" style="gap:6px">
-        <a class="btn btn-sm btn-icon btn-ghost" href="/theme/<%= (user && user.theme) === 'dark' ? 'light' : 'dark' %>" title="切换主题" aria-label="切换主题">
-          <% if ((user && user.theme) === 'dark') { %><svg class="icon sm"><use href="#i-sun"></use></svg><% } else { %><svg class="icon sm"><use href="#i-moon"></use></svg><% } %>
-        </a>
-        <span class="spacer"></span>
-        <span class="tiny muted"><%= user ? '@' + user.username : '' %></span>
-      </div>
-    </div>
-  </aside>
-
-  <main class="main">
-    <header class="topbar">
-      <button class="nav-burger" id="navBurger" type="button" aria-label="打开菜单" aria-controls="sidebarNav">
-        <svg class="icon"><use href="#i-menu"></use></svg>
+</dialog>
+<div class="shell">
+  <header class="topbar">
+    <div class="mast">
+      <a class="brand" href="/"><img src="/static/mark.svg" alt="" width="36" height="36"><span><%= siteName %></span></a>
+      <nav class="main-links" aria-label="常用功能">
+        <% mainLinks.forEach(function(link){ %>
+          <a href="<%= link[1] %>" <%- activeNav === link[0] ? 'aria-current="page"' : '' %>><%= link[2] %></a>
+        <% }); %>
+      </nav>
+      <button class="nav-burger" id="navBurger" type="button" aria-label="全部功能" aria-haspopup="dialog" aria-controls="sidebarNav">
+        <svg class="icon"><use href="#i-menu"></use></svg><span>更多</span>
       </button>
-      <div style="flex:1;min-width:0">
-        <h1><%= title || '' %></h1>
-        <% if (typeof sub !== 'undefined' && sub) { %><div class="sub"><%= sub %></div><% } %>
-      </div>
-      <a class="btn btn-sm btn-icon" href="/search" title="搜索" aria-label="搜索"><svg class="icon sm"><use href="#i-search"></use></svg></a>
-      <% if (canWrite(ledger.role)) { %><a class="btn btn-sm btn-primary" href="/transactions/new" aria-label="记一笔"><svg class="icon sm"><use href="#i-plus"></use></svg><span class="btn-label">记一笔</span></a><% } %>
-      <% if (ledger && canWrite(ledger.role)) { %>
-        <button id="aiTopBtn" class="btn btn-sm btn-icon" type="button" title="AI 记账助手" aria-label="AI 记账助手"><svg class="icon sm"><use href="#i-bot"></use></svg></button>
-      <% } %>
+      <div class="mast-tools">
+        <% if (ledgers && ledgers.length) { %>
+        <form class="ledger-switch" method="post" action="/ledgers/switch">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="back" value="<%= path %>">
+          <select aria-label="当前账本" name="ledger_id" onchange="this.form.submit()">
+            <% ledgers.forEach(function(l){ %>
+              <option value="<%= l.id %>" <%= ledger && ledger.id === l.id ? 'selected' : '' %>><%= l.icon %> <%= l.name %><%= l.kind === 'family' ? '（家庭）' : '' %></option>
+            <% }); %>
+          </select>
+        </form>
+        <% } %>
+        <a class="btn btn-icon btn-ghost" href="/search" title="搜索" aria-label="搜索"><svg class="icon"><use href="#i-search"></use></svg></a>
+        <% if (writable) { %>
+          <button id="aiTopBtn" class="btn btn-icon btn-ghost" type="button" title="AI 记账助手" aria-label="AI 记账助手"><svg class="icon"><use href="#i-bot"></use></svg></button>
+        <% } %>
+        <a class="btn btn-icon btn-ghost bell-link" href="/notifications" title="通知中心" aria-label="通知中心"><svg class="icon"><use href="#i-bell"></use></svg><% if (unreadCount) { %><span><%= unreadCount %></span><% } %></a>
+        <a class="btn btn-icon theme-link btn-ghost" href="/theme/<%= (user && user.theme) === 'dark' ? 'light' : 'dark' %>" title="切换主题" aria-label="切换主题">
+          <% if ((user && user.theme) === 'dark') { %><svg class="icon"><use href="#i-sun"></use></svg><% } else { %><svg class="icon"><use href="#i-moon"></use></svg><% } %>
+        </a>
       <div class="user-menu" id="userMenu">
         <button class="user-menu-btn" type="button" id="userMenuBtn" aria-haspopup="true">
           <% if (helpers.avatarUrl(user)) { %>
             <img id="userMenuAvatar" class="avatar avatar-img avatar-click" src="<%= helpers.avatarUrl(user) %>" alt="" title="点击更换头像">
           <% } else { %>
-            <span id="userMenuAvatar" class="avatar avatar-click" style="background:<%= user ? user.avatar_color : '#3d6df5' %>" title="点击更换头像"><%= helpers.initials(user ? user.display_name : '?') %></span>
+            <span id="userMenuAvatar" class="avatar avatar-click" style="background:<%= user ? user.avatar_color : '#155849' %>" title="点击更换头像"><%= helpers.initials(user ? user.display_name : '?') %></span>
           <% } %>
           <span class="user-menu-name"><%= user ? user.display_name : '' %></span>
           <span class="caret"><svg class="icon sm"><use href="#i-chevron-down"></use></svg></span>
@@ -125,7 +114,7 @@
             <% if (helpers.avatarUrl(user)) { %>
               <img class="avatar avatar-img" src="<%= helpers.avatarUrl(user) %>" alt="">
             <% } else { %>
-              <span class="avatar" style="background:<%= user ? user.avatar_color : '#3d6df5' %>"><%= helpers.initials(user ? user.display_name : '?') %></span>
+              <span class="avatar" style="background:<%= user ? user.avatar_color : '#155849' %>"><%= helpers.initials(user ? user.display_name : '?') %></span>
             <% } %>
             <div>
               <b><%= user ? user.display_name : '' %></b>
@@ -140,9 +129,23 @@
           </form>
         </div>
       </div>
-    </header>
-
+      </div>
+    </div>
+  </header>
+  <main class="main">
     <div class="content">
+      <div class="page-heading">
+        <div>
+          <h1><%= activeNav === 'home' && ledger ? '财务总览' : title %></h1>
+          <% if (typeof sub !== 'undefined' && sub) { %><div class="sub"><%= sub %></div><% } %>
+        </div>
+        <% if (writable && activeNav !== 'new' && typeof mode === 'undefined') { %>
+          <div class="heading-actions">
+            <% if (activeNav === 'home') { %><a class="btn capture-action" href="/ai"><svg class="icon"><use href="#i-camera"></use></svg>截图记账</a><% } %>
+            <a class="btn btn-primary entry-action" href="/transactions/new"><svg class="icon"><use href="#i-plus"></use></svg>记一笔</a>
+          </div>
+        <% } %>
+      </div>
       <% if (flash) { %>
         <div class="flash <%= flash.type %>"><span><%= flash.message %></span></div>
       <% } %>
@@ -151,14 +154,12 @@
   </main>
 </div>
 
-<div class="drawer-mask" id="drawerMask" aria-hidden="true"></div>
-
 <nav class="mobile-nav">
   <a href="/" class="<%= activeNav === 'home' ? 'active' : '' %>"><svg class="icon"><use href="#i-house"></use></svg>总览</a>
   <a href="/transactions" class="<%= activeNav === 'transactions' ? 'active' : '' %>"><svg class="icon"><use href="#i-list"></use></svg>明细</a>
-  <a href="/transactions/new" class="fab" aria-label="记一笔"><svg class="icon"><use href="#i-plus"></use></svg></a>
+  <% if (writable) { %><a href="/transactions/new" class="fab" aria-label="记一笔"><svg class="icon"><use href="#i-plus"></use></svg></a><% } %>
   <a href="/reports" class="<%= activeNav === 'reports' ? 'active' : '' %>"><svg class="icon"><use href="#i-chart-column"></use></svg>报表</a>
-  <a href="/ai" class="<%= activeNav === 'ai' ? 'active' : '' %>"><svg class="icon"><use href="#i-bot"></use></svg>AI</a>
+  <a href="/accounts" class="<%= activeNav === 'accounts' ? 'active' : '' %>"><svg class="icon"><use href="#i-wallet"></use></svg>账户</a>
 </nav>
 
 <% if (ledger && canWrite(ledger.role)) { %>

@@ -1,26 +1,8 @@
 <%
-  var typeList = [
-    { key:'expense', label:'支出', icon:'💸' },
-    { key:'income',  label:'收入', icon:'💰' },
-    { key:'transfer',label:'转账', icon:'🔄' },
-    { key:'lend',    label:'借出', icon:'📤' },
-    { key:'borrow',  label:'借入', icon:'📥' },
-    { key:'repay_receive', label:'收回借款', icon:'↩️' },
-    { key:'repay_pay', label:'偿还借款', icon:'↪️' }
-  ];
-  var moreTypes = [
-    { key:'reimburse', label:'报销入账', icon:'🧾' },
-    { key:'refund', label:'退款', icon:'↩️' },
-    { key:'fee', label:'手续费', icon:'🏷️' },
-    { key:'interest', label:'利息收入', icon:'🏦' },
-    { key:'invest_buy', label:'投资买入', icon:'📉' },
-    { key:'invest_sell', label:'投资卖出', icon:'📈' },
-    { key:'adjust', label:'余额调整', icon:'⚖️' }
-  ];
   var cur = t.type || 'expense';
-  var isExtra = moreTypes.some(function(x){ return x.key === cur; });
-  var multiAccount = ['transfer','invest_buy','invest_sell'].includes(cur);
-  var noCategory = ['transfer','adjust'].includes(cur);
+  var mainTypes = ['expense','income','transfer'];
+  var extra = TXN_TYPES.filter(function(x){ return !mainTypes.includes(x.key); });
+  var chosen = extra.find(function(x){ return x.key === cur; });
   var catKind = cur === 'income' ? 'income' : 'expense';
   var amountValue = t.amount !== undefined ? t.amount : (t.amount_cents !== undefined && t.amount_cents !== null ? (t.amount_cents / 100).toFixed(2) : '');
   if (typeof amountValue === 'number') amountValue = amountValue.toFixed(2);
@@ -37,46 +19,44 @@
   <input type="hidden" name="category_id" id="f-category" value="<%= t.category_id || '' %>">
   <input type="hidden" name="back" value="<%= back %>">
 
-  <div class="grid grid-main">
-    <div>
-      <div class="card">
-        <div class="row between mb12">
-          <div class="type-tabs" style="flex:1">
-            <% typeList.forEach(function(x){ %>
-              <button type="button" data-type="<%= x.key %>" class="<%= cur === x.key ? 'active' : '' %>"><%= x.label %></button>
-            <% }); %>
-          </div>
-        </div>
-        <div class="row wrap mb16 extra-types">
-          <span class="tiny muted">更多类型</span>
-          <% moreTypes.forEach(function(x){ %>
-            <button type="button" class="chip <%= cur === x.key ? 'primary' : '' %>" data-type="<%= x.key %>"><%= x.label %></button>
-          <% }); %>
-        </div>
-
-        <div class="field">
-          <label for="f-amount">金额</label>
+  <div class="entry-sheet">
+    <div class="entry-main">
+      <div class="type-tabs entry-types">
+        <% mainTypes.forEach(function(key){ %>
+          <button type="button" data-type="<%= key %>"><%= TXN_TYPE_MAP[key].label %></button>
+        <% }); %>
+        <button type="button" id="extraTrigger" aria-expanded="false" aria-controls="extraTypes">
+          <span><%= chosen ? chosen.label : '更多' %></span><svg class="icon sm"><use href="#i-chevron-down"></use></svg>
+        </button>
+      </div>
+      <div id="extraTypes" class="extra-types" hidden>
+        <% extra.forEach(function(x){ %>
+          <button type="button" class="chip" data-type="<%= x.key %>"><%= x.label %></button>
+        <% }); %>
+      </div>
+      <div class="entry-sum">
+        <label for="f-amount">金额</label>
           <div class="amount-input">
             <span class="cur" id="cur-symbol">¥</span>
             <input type="text" name="amount" id="f-amount" inputmode="decimal" value="<%= amountValue %>" placeholder="0.00" required autocomplete="off">
           </div>
         </div>
 
-        <div class="row wrap" style="gap:12px">
-          <div class="field" style="flex:1;min-width:150px">
+        <div class="entry-pair">
+          <div class="field">
             <label>日期</label>
             <input type="date" name="txn_date" value="<%= (t.txn_date || '').slice(0,10) %>" required>
           </div>
-          <div class="field" style="flex:1;min-width:150px">
+          <div class="field">
             <label>成员</label>
             <select name="member_id" disabled style="opacity:.6">
-              <option><%= t.member_name || user.display_name %>（当前记录人）</option>
+              <option><%= t.member_name || user.display_name %></option>
             </select>
           </div>
         </div>
 
-        <div class="row wrap" style="gap:12px">
-          <div class="field" style="flex:1;min-width:160px">
+        <div class="entry-pair">
+          <div class="field">
             <label id="acc-label">支付账户</label>
             <select name="account_id" id="f-account">
               <option value="">请选择账户…</option>
@@ -85,7 +65,7 @@
               <% }); %>
             </select>
           </div>
-          <div class="field" data-for-type="transfer,invest_buy,invest_sell" style="flex:1;min-width:160px">
+          <div class="field" data-for-type="transfer,invest_buy,invest_sell">
             <label>转入 / 投资账户</label>
             <select name="to_account_id">
               <option value="">请选择账户…</option>
@@ -97,21 +77,29 @@
         </div>
 
         <div class="field">
-          <label>商家 / 对方 <span class="muted tiny">（借贷请填写对方姓名）</span></label>
-          <input type="text" name="merchant" value="<%= t.merchant || '' %>" placeholder="例如：肯德基 / 张三 / 房东">
+          <label>商家 / 对方</label>
+          <input type="text" name="merchant" value="<%= t.merchant || '' %>" placeholder="商家名称或借贷对方姓名">
         </div>
 
+    </div>
+    <div class="entry-extras">
         <div class="field">
           <label>备注</label>
           <textarea name="note" rows="2" placeholder="补充说明，例如：和同事聚餐"><%= t.note || '' %></textarea>
         </div>
 
-        <div class="row wrap" style="gap:12px">
-          <div class="field" style="flex:1;min-width:150px">
+        <div class="row wrap mb12" style="gap:16px">
+          <label class="check"><input type="checkbox" name="is_reimbursable" value="1" <%= t.is_reimbursable ? 'checked' : '' %>> 这笔可以报销</label>
+        </div>
+
+      <details class="entry-fold" <%= t.tag_names || t.status === 'pending' || (t.currency && t.currency !== baseCurrency) ? 'open' : '' %>>
+        <summary>标签、状态与多币种</summary>
+        <div class="entry-pair">
+          <div class="field">
             <label>标签</label>
             <input type="text" name="tags" value="<%= t.tag_names || '' %>" placeholder="多个用空格分隔">
           </div>
-          <div class="field" style="flex:1;min-width:150px">
+          <div class="field">
             <label>状态</label>
             <select name="status">
               <option value="cleared" <%= t.status !== 'pending' ? 'selected' : '' %>>已确认</option>
@@ -120,12 +108,6 @@
           </div>
         </div>
 
-        <div class="row wrap mb12" style="gap:16px">
-          <label class="check"><input type="checkbox" name="is_reimbursable" value="1" <%= t.is_reimbursable ? 'checked' : '' %>> 这笔可以报销</label>
-        </div>
-
-        <details style="margin-top:4px">
-          <summary class="small muted" style="cursor:pointer;margin-bottom:10px">多币种 / 汇率（可选）</summary>
           <div class="row wrap" style="gap:12px">
             <div class="field" style="flex:1;min-width:120px">
               <label>币种</label>
@@ -140,14 +122,9 @@
               <input type="text" name="rate" value="<%= t.rate || 1 %>">
             </div>
           </div>
-        </details>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h2>AA 分账</h2>
-          <span class="muted small">可选，用于朋友聚餐/团队开销</span>
-        </div>
+      </details>
+      <details class="entry-fold" <%= (splitRows || []).length ? 'open' : '' %>>
+        <summary>AA 分账</summary>
         <div id="split-rows">
           <% (splitRows || []).forEach(function(s){ %>
             <div class="row split-row mb8">
@@ -161,11 +138,9 @@
           <button type="button" class="btn btn-sm" id="add-split">＋ 添加分摊人</button>
           <button type="button" class="btn btn-sm btn-ghost" id="split-average">按人数均摊</button>
         </div>
-      </div>
+      </details>
     </div>
-
-    <div>
-      <div class="card" id="f-cat-wrap">
+    <div id="f-cat-wrap" class="entry-cats">
         <div class="card-head">
           <h2>分类</h2>
           <span class="muted small" id="cat-hint"><%= t.category_path && t.category_path !== '未分类' ? t.category_path : '未选择' %></span>
@@ -173,14 +148,14 @@
 
         <% ['expense','income'].forEach(function(kind){ %>
           <div class="cat-section <%= kind === catKind ? '' : 'hidden' %>" data-cat-kind="<%= kind %>">
-            <div class="type-tabs mb12 category-tabs">
+            <div class="category-tabs">
               <% (kind === 'expense' ? form.expenseTree : form.incomeTree).forEach(function(root, idx){ %>
-                <button type="button" class="chip cat-parent" data-target="root-<%= kind %>-<%= root.id %>"><%= root.icon %> <%= root.name %></button>
+                <button type="button" class="cat-parent" data-target="root-<%= kind %>-<%= root.id %>"><%= root.icon %> <%= root.name %></button>
               <% }); %>
             </div>
-            <div class="scroll-x category-picker">
+            <div class="category-picker">
               <% (kind === 'expense' ? form.expenseTree : form.incomeTree).forEach(function(root){ %>
-                <div class="cat-group mb12">
+                <div class="cat-group" id="root-<%= kind %>-<%= root.id %>">
                   <div class="small bold muted mb8"><%= root.icon %> <%= root.name %></div>
                   <div class="cat-grid">
                     <% root.children.forEach(function(c){ %>
@@ -190,7 +165,7 @@
                       </a>
                     <% }); %>
                     <a class="cat-item <%= Number(t.category_id) === Number(root.id) ? 'selected' : '' %>" href="#" data-id="<%= root.id %>" data-name="<%= root.name %>" data-path="<%= root.name %>（不细分）">
-                      <span class="ci">📁</span>
+                      <span class="ci"><%= root.icon %></span>
                       <span>不细分</span>
                     </a>
                   </div>
@@ -201,11 +176,12 @@
         <% }); %>
       </div>
 
-      <div class="card">
-        <div class="row">
-          <button class="btn btn-primary btn-lg" type="submit" id="submit-btn" style="flex:1"><%= mode === 'edit' ? '保存修改' : '保存这一笔' %></button>
-          <a class="btn btn-lg" href="<%= back %>">取消</a>
-        </div>
+    <div class="entry-save">
+      <span class="muted small">转账、借贷和投资买卖不计入收支统计。</span>
+      <a class="btn btn-lg" href="<%= back %>">取消</a>
+      <button class="btn btn-primary btn-lg" type="submit" id="submit-btn"><%= mode === 'edit' ? '保存修改' : '保存这一笔' %></button>
+    </div>
+  </div>
         <% if (mode === 'edit') { %>
         <div class="mt12">
           <div class="kv"><span class="k">创建时间</span><span class="v mono"><%= helpers.fmtDateTime(t.created_at) %></span></div>
@@ -213,13 +189,6 @@
           <div class="kv"><span class="k">来源</span><span class="v"><%= t.source %></span></div>
         </div>
         <% } %>
-      </div>
-
-      <div class="notice small">
-        转账、借贷和投资买卖只影响账户余额，不计入收支统计。
-      </div>
-    </div>
-  </div>
 </form>
 
 <% if (mode === 'edit' && typeof images !== 'undefined' && images.length) { %>
@@ -240,59 +209,3 @@
     </div>
   </div>
 <% } %>
-
-<script>
-(function(){
-  // 类型相关的字段显隐（服务端已渲染，JS 仅做交互增强）
-  var curType = <%- helpers.jsonForScript(cur) %>;
-  function applyType(type){
-    document.querySelectorAll('[data-for-type]').forEach(function(el){
-      el.classList.toggle('hidden', !el.dataset.forType.split(',').includes(type));
-    });
-    document.querySelectorAll('[data-not-type]').forEach(function(el){
-      el.classList.toggle('hidden', el.dataset.notType.split(',').includes(type));
-    });
-    var catWrap = document.getElementById('f-cat-wrap');
-    if (catWrap) catWrap.classList.toggle('hidden', type === 'transfer' || type === 'adjust');
-    var kind = type === 'income' ? 'income' : 'expense';
-    document.querySelectorAll('.cat-section').forEach(function(el){
-      el.classList.toggle('hidden', el.dataset.catKind !== kind);
-    });
-    // 账户字段标签随类型变化
-    var accLabel = document.getElementById('acc-label');
-    if (accLabel) {
-      accLabel.textContent = type === 'expense' ? '支付账户'
-        : type === 'income' ? '收款账户'
-        : type === 'transfer' ? '从账户'
-        : type === 'lend' ? '从哪个账户借出'
-        : type === 'borrow' ? '收到哪个账户'
-        : type === 'repay_receive' ? '收款账户'
-        : type === 'repay_pay' ? '付款账户'
-        : type === 'invest_buy' ? '付款账户'
-        : type === 'invest_sell' ? '收款账户'
-        : '账户';
-    }
-  }
-  applyType(curType);
-  document.querySelectorAll('.type-tabs [data-type]').forEach(function(btn){
-    btn.addEventListener('click', function(){ applyType(btn.dataset.type); });
-  });
-  document.querySelectorAll('.chip[data-type]').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      document.querySelectorAll('.chip[data-type]').forEach(function(b){ b.classList.toggle('primary', b === btn); });
-      applyType(btn.dataset.type);
-    });
-  });
-  // 分类父级跳转
-  document.querySelectorAll('.cat-parent').forEach(function(p){
-    p.addEventListener('click', function(e){
-      e.preventDefault();
-      var name = p.textContent.trim().replace(/^\S+\s*/, '');
-      document.querySelectorAll('.cat-group').forEach(function(g){
-        var head = g.querySelector('.small.bold');
-        if (head && head.textContent.indexOf(name) >= 0) g.scrollIntoView({ behavior:'smooth', block:'start' });
-      });
-    });
-  });
-})();
-</script>

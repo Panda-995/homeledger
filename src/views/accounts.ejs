@@ -1,4 +1,4 @@
-<div class="summary summary-three mb16">
+<div class="summary summary-three account-summary mb16">
   <div class="stat">
     <div class="label">净资产</div>
     <div class="value amount <%= overview.net >= 0 ? '' : 'expense' %>"><%= helpers.money(overview.net) %></div>
@@ -21,43 +21,58 @@
   <a class="btn btn-primary btn-sm" href="#new-account">＋ 添加账户</a>
 </div>
 
-<div class="grid grid-2">
-  <% ACCOUNT_TYPES.forEach(function(tp){ %>
-    <% if (groups[tp.key] && groups[tp.key].length) { %>
-      <div class="card">
-        <div class="card-head"><h2><%= tp.icon %> <%= tp.label %></h2>
-          <span class="muted small">
-            合计 <%= helpers.money(groups[tp.key].reduce(function(s,a){ return s + Number(a.balance_cents); }, 0)) %>
-          </span>
+<div class="account-list card">
+  <% ACCOUNT_TYPES.forEach(function(tp){
+    var group = groups[tp.key];
+    if (!group || !group.length) return; %>
+    <section class="account-group">
+      <% if (group.length > 1) { %>
+        <div class="row between account-subtotal">
+          <b><%= tp.label %> · <%= group.length %> 个账户</b>
+          <span>合计 <%= helpers.money(group.reduce(function(s,a){ return s + Number(a.balance_cents); }, 0)) %></span>
         </div>
-        <% groups[tp.key].forEach(function(a){ %>
-          <div style="border-bottom:1px dashed var(--border);padding:9px 0">
-            <div class="row between">
-              <a href="/accounts/<%= a.id %>" style="min-width:0">
-                <div class="bold"><%= a.icon %> <%= a.name %></div>
-                <div class="tiny muted">
-                  <%= a.currency %>
+      <% } %>
+      <% group.forEach(function(a){ %>
+        <div class="account-record">
+          <div class="account-row">
+            <a class="account-info" href="/accounts/<%= a.id %>">
+              <span class="account-icon"><%= a.icon || tp.icon %></span>
+              <span><b><%= a.name %></b>
+                <span class="small muted">
+                  <%= tp.label %> · <%= a.currency %>
                   <% if (a.card_no) { %> · 尾号 <%= a.card_no %><% } %>
                   <% if (a.bill_day) { %> · 账单日 <%= a.bill_day %> 号<% } %>
                   <% if (a.due_day) { %> · 还款日 <%= a.due_day %> 号<% } %>
-                </div>
-              </a>
-              <div class="right">
-                <div class="amount <%= Number(a.balance_cents) < 0 ? 'expense' : (a.isLiability ? 'expense' : '') %>"><%= helpers.money(a.balance_cents, a.currency) %></div>
-                <div class="tiny muted">近30天 −<%= helpers.fmtAmount(a.flow.out) %> / +<%= helpers.fmtAmount(a.flow.inflow) %></div>
-              </div>
+                </span>
+              </span>
+            </a>
+            <div class="account-flow">
+              <span>近 30 天流出</span><b>−<%= helpers.fmtAmount(a.flow.out) %></b>
             </div>
-            <div class="row tiny mt8" style="gap:8px">
+            <div class="account-flow">
+              <span>近 30 天流入</span><b>+<%= helpers.fmtAmount(a.flow.inflow) %></b>
+            </div>
+            <div class="account-balance">
+              <span>当前余额</span>
+              <b class="amount <%= Number(a.balance_cents) < 0 || a.isLiability ? 'expense' : '' %>"><%= helpers.money(a.balance_cents, a.currency) %></b>
+            </div>
+            <div class="account-actions">
               <a href="/accounts/<%= a.id %>">明细</a>
+              <button type="button" aria-expanded="false" aria-controls="manage-<%= a.id %>">管理 <svg class="icon sm"><use href="#i-chevron-down"></use></svg></button>
+            </div>
+          </div>
+          <div class="account-tools" id="manage-<%= a.id %>" hidden>
+            <div class="row wrap">
               <a href="#" class="acc-edit" data-id="<%= a.id %>">编辑</a>
               <a href="#" class="acc-adjust" data-id="<%= a.id %>" data-balance="<%= (a.balance_cents/100).toFixed(2) %>">余额调整</a>
-              <form method="post" action="/accounts/<%= a.id %>/archive" style="display:inline">
+              <span class="spacer"></span>
+              <form method="post" action="/accounts/<%= a.id %>/archive">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
-                <button class="btn btn-sm btn-ghost" style="padding:0;font-size:11px">停用</button>
+                <button class="btn btn-sm btn-ghost">停用</button>
               </form>
-              <form method="post" action="/accounts/<%= a.id %>/delete" style="display:inline" data-confirm="确定删除账户「<%= a.name %>」？">
+              <form method="post" action="/accounts/<%= a.id %>/delete" data-confirm="确定删除账户「<%= a.name %>」？">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
-                <button class="btn btn-sm btn-ghost" style="padding:0;font-size:11px;color:var(--expense)">删除</button>
+                <button class="btn btn-sm btn-ghost expense">删除</button>
               </form>
             </div>
 
@@ -96,9 +111,9 @@
               </form>
             </div>
           </div>
-        <% }); %>
-      </div>
-    <% } %>
+        </div>
+      <% }); %>
+    </section>
   <% }); %>
 </div>
 
@@ -159,6 +174,13 @@
 
 <script>
 (function(){
+  document.querySelectorAll('.account-actions button').forEach(function(button){
+    button.addEventListener('click', function(){
+      var panel = document.getElementById(button.getAttribute('aria-controls'));
+      panel.hidden = !panel.hidden;
+      button.setAttribute('aria-expanded', String(!panel.hidden));
+    });
+  });
   document.querySelectorAll('.acc-edit').forEach(function(a){
     a.addEventListener('click', function(e){
       e.preventDefault();
@@ -176,7 +198,7 @@
   var sel = document.getElementById('new-acc-type');
   if (sel) sel.addEventListener('change', function(){
     var map = { cash:'💵', debit:'🏦', credit:'💳', virtual:'📱', prepaid:'🎫', investment:'📈', receivable:'📥', payable:'📤', loan:'🏚️', other:'📦' };
-    var iconInput = document.querySelector('input[name="icon"]');
+    var iconInput = document.querySelector('#new-account input[name="icon"]');
     if (iconInput && map[sel.value]) iconInput.value = map[sel.value];
   });
 })();

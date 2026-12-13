@@ -26,13 +26,20 @@
 
 <div class="grid grid-main">
   <div>
-    <div class="card">
-      <div class="card-head"><h2>日历视图</h2><span class="muted small">点某一天看当天明细</span></div>
+    <div class="card calendar-card" data-switcher>
+      <div class="panel-head">
+        <div class="view-tabs">
+          <button type="button" aria-controls="calendarDays" aria-pressed="true">月历</button>
+          <button type="button" aria-controls="calendarHeat" aria-pressed="false">热力图</button>
+        </div>
+        <span class="muted small">选择日期查看明细</span>
+      </div>
+      <section id="calendarDays">
       <div class="cal-grid mb8">
         <% WEEKDAYS.forEach(function(w){ %><div class="cal-head"><%= w %></div><% }); %>
         <% cells.forEach(function(c){ %>
           <% if (!c) { %><div class="cal-cell empty"></div><% } else { %>
-            <a class="cal-cell active <%= c.date === today ? 'today' : '' %>" href="/calendar?month=<%= month %>&date=<%= c.date %>"
+            <a aria-current="<%= c.date === selected ? 'date' : 'false' %>" class="cal-cell active <%= c.date === today ? 'today' : '' %>" href="/calendar?month=<%= month %>&date=<%= c.date %>#selectedDay"
                style="text-decoration:none;color:inherit;<%= c.count ? 'background:color-mix(in srgb, var(--expense) ' + Math.round((0.04 + Math.min(c.expense / (maxExpense || 1), 1) * 0.12) * 100) + '%, var(--card))' : '' %>">
               <span class="d"><%= c.day %></span>
               <% ['expense', 'income'].forEach(function(kind) {
@@ -50,19 +57,18 @@
           <% } %>
         <% }); %>
       </div>
-      <div class="tiny muted">颜色越深表示当天支出越多 · 蓝色边框是今天</div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><h2>本月热力分布</h2></div>
+      <div class="tiny muted">底色越深，支出越多 · 圆点标记今天</div>
+      </section>
+      <section id="calendarHeat" hidden>
       <div class="chart-box heatmap">
         <%- charts.calendarHeatmap({ month: month, days: days, today: today }) %>
       </div>
+      </section>
     </div>
   </div>
 
   <div>
-    <div class="card">
+    <div class="card" id="selectedDay">
       <div class="card-head">
         <h2><%= helpers.relDate(selected) %></h2>
         <span class="muted small"><%= helpers.weekdayOf(selected) %></span>
@@ -92,12 +98,12 @@
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>本月支出 TOP</h2></div>
+      <div class="card-head"><h2>支出最高的 5 天</h2></div>
       <% var top5 = days.slice().sort(function(a,b){ return b.expense - a.expense; }).slice(0, 5).filter(function(d){ return d.expense > 0; }); %>
       <% if (!top5.length) { %>
         <div class="empty" style="padding:16px">本月暂无支出</div>
       <% } else { %>
-        <%- charts.rankBars(top5.map(function(d){ return { name: d.date.slice(5), value: d.expense / 100, color: '#ef7376' }; })) %>
+        <%- charts.rankBars(top5.map(function(d){ return { name: d.date.slice(5), value: d.expense / 100, color: '#df795e' }; })) %>
       <% } %>
     </div>
   </div>
